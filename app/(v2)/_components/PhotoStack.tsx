@@ -252,6 +252,10 @@ export default function PhotoStack() {
                 alt={p.alt}
                 fill
                 sizes="288px"
+                // Above the fold: load all three now, and about1 (the LCP
+                // image) first.
+                loading="eager"
+                fetchPriority={i === 0 ? "high" : "auto"}
                 draggable={false}
                 className="object-cover"
                 style={{ objectPosition: p.position }}
