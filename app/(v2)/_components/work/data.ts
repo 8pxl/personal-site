@@ -29,9 +29,8 @@ export const WORK: Work[] = [
     link: { label: "github", href: "https://github.com/8pxl/keejLib" },
   },
   {
-    title: "art of bouldering",
+    title: "bouldering",
     video: "/assets/artofbouldering.mp4",
-    // Placeholder: v1 had no description for this one.
-    description: "A short film about climbing esoteric rocks: shot, cut and graded by me.",
+    description: "a really cool rock formation in castle rock, california",
   },
 ];
