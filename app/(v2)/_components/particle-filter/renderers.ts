@@ -623,9 +623,9 @@ const beads: Renderer = {
   },
 };
 
-// 8. Sensing: where a beam hits text, that line gets a brief accent wash and
-//    a tick at the hit point, fading over ~0.5s: you can see which text the
-//    filter is using to find you.
+// 8. Sensing: where a beam hits text, a small accent tick marks the hit
+//    point, fading over ~0.5s: you can see which text the filter is using to
+//    find you.
 const sensed = new Map<Rect, { x: number; y: number; alpha: number }>();
 const sensing: Renderer = {
   name: "Sensing",
@@ -642,10 +642,8 @@ const sensing: Renderer = {
         sensed.delete(rect);
         continue;
       }
-      ctx.globalAlpha = 0.07 * h.alpha;
-      ctx.fillStyle = s.accent;
-      ctx.fillRect(rect.left - 2, rect.top, rect.right - rect.left + 4, rect.bottom - rect.top);
       ctx.globalAlpha = 0.9 * h.alpha;
+      ctx.fillStyle = s.accent;
       ctx.beginPath();
       ctx.arc(h.x, h.y, 2, 0, Math.PI * 2);
       ctx.fill();
