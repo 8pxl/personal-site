@@ -63,7 +63,7 @@ function centre(i: number, cell: number) {
 // Full-screen grid of every photo that wraps forever in both directions, so
 // you can pan it any way without hitting an edge.
 // - Pan by dragging (mouse or touch, with a flick to throw), the wheel or
-//   trackpad (both axes), or the arrow keys. Esc or "close" shuts it.
+//   trackpad (both axes), or the arrow keys. Esc or the X button shuts it.
 // - Opening: the clicked photo grows from its carousel frame into the
 //   middle of the screen, uncropping to its full width on the way, and the
 //   rest fade up around it, nearest first. Closing is a quick fade.
@@ -607,9 +607,12 @@ export default function PhotoGrid({
         ref={closeRef}
         type="button"
         onClick={close}
-        className="absolute top-5 right-5 z-20 rounded-full border border-fg/10 bg-surface px-4 py-1.5 text-sm font-medium shadow-[0_4px_16px_rgba(27,25,23,0.12)] outline-none transition-transform duration-150 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent"
+        aria-label="close"
+        className="absolute top-5 right-5 z-20 grid size-10 place-items-center rounded-full border border-fg/10 bg-surface shadow-[0_4px_16px_rgba(27,25,23,0.12)] outline-none transition-transform duration-150 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-accent"
       >
-        close
+        <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round">
+          <path d="M4 4l8 8M12 4l-8 8" />
+        </svg>
       </button>
     </div>,
     target,
