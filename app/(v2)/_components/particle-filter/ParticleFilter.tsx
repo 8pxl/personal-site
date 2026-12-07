@@ -4,14 +4,9 @@ import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { ScrollSmoother } from "gsap/ScrollSmoother";
 import { BEAMS, BEAM_COS, BEAM_SIN, MAX_RANGE, Mcl, World, gauss, type Rect } from "./mcl";
-import type { Renderer } from "./renderers";
+import { drawCloud, LINGER_MS } from "./draw";
 
 const PARTICLES = 1500;
-// The filter's own defaults; a renderer may override them.
-const DEFAULT_TUNING = (() => {
-  const m = new Mcl(1);
-  return { errSigma: m.errSigma, temper: m.temper };
-})();
 
 // Odometry noise: the deltas the filter is told are off by ~8% plus jitter.
 const ODO_SCALE_NOISE = 0.08;
@@ -61,21 +56,8 @@ function collectTextRects(root: Element | null): Rect[] {
 }
 
 // Live particle filter tracking the mouse: a fixed canvas over the page.
-export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
+export default function ParticleFilter() {
   const ref = useRef<HTMLCanvasElement>(null);
-  // Swappable without restarting the filter.
-  const rendererRef = useRef(renderer);
-  const redrawRef = useRef(() => {});
-  const mclRef = useRef<Mcl | null>(null);
-  useEffect(() => {
-    rendererRef.current = renderer;
-    const mcl = mclRef.current;
-    if (mcl) {
-      mcl.errSigma = renderer.tuning?.errSigma ?? DEFAULT_TUNING.errSigma;
-      mcl.temper = renderer.tuning?.temper ?? DEFAULT_TUNING.temper;
-    }
-    redrawRef.current();
-  }, [renderer]);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -83,18 +65,12 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
     // Needs a mouse; touch has no hovering pointer to track.
     if (!canvas || !ctx || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
 
-    const styles = getComputedStyle(canvas);
-    const fg = styles.getPropertyValue("--color-fg").trim() || "#1B1917";
-    const bg = styles.getPropertyValue("--color-bg").trim() || "#FFF8F1";
-    const accent = styles.getPropertyValue("--color-accent").trim() || "#502DFF";
+    const fg = getComputedStyle(canvas).getPropertyValue("--color-fg").trim() || "#1B1917";
     const root = document.getElementById("smooth-content");
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const world = new World();
     const mcl = new Mcl(PARTICLES);
-    mclRef.current = mcl;
-    mcl.errSigma = rendererRef.current.tuning?.errSigma ?? DEFAULT_TUNING.errSigma;
-    mcl.temper = rendererRef.current.tuning?.temper ?? DEFAULT_TUNING.temper;
     const ranges = new Float32Array(BEAMS);
     const valid = new Uint8Array(BEAMS);
     const rangeBias = new Float32Array(BEAMS);
@@ -113,10 +89,6 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
     // Lost the cursor (it came back from outside the window): the cloud stays
     // where it was and spreads outward until the readings find it.
     let searching = false;
-    // Where the search started and when, for renderers that show it.
-    let searchX = 0, searchY = 0, searchStart = 0;
-    // Where each true beam reading landed, and the text box it hit (if any).
-    const beams = Array.from({ length: BEAMS }, () => ({ x: 0, y: 0, hit: null as Rect | null, valid: false }));
     let mapDirty = true;
     let lastScroll = NaN;
     let scattered = false;
@@ -149,18 +121,7 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
     const draw = (dt: number) => {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
-      rendererRef.current.draw(ctx, {
-        vw, vh, dt, n: PARTICLES, x: drawX, y: drawY,
-        mean: mcl.mean, cov: mcl.cov, present, fg, bg, accent,
-        search: searching
-          ? { x: searchX, y: searchY, elapsed: (performance.now() - searchStart) / 1000, rate: SEARCH_RATE }
-          : null,
-        beams,
-      });
-    };
-    redrawRef.current = () => {
-      ctx.clearRect(0, 0, vw, vh);
-      settled = false;
+      drawCloud(ctx, { vw, vh, dt, n: PARTICLES, x: drawX, y: drawY, cov: mcl.cov, fg });
     };
 
     // Moves the drawn dots toward the particles; returns whether they've
@@ -196,7 +157,7 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
       const step = present && (moved || mapDirty || searching);
       const now = performance.now();
       if (step || !settled) lastActivity = now;
-      const lingering = now - lastActivity < (rendererRef.current.lingerMs ?? 0);
+      const lingering = now - lastActivity < LINGER_MS;
       if (!step && scattered && settled && !lingering) return;
 
       if (mapDirty) {
@@ -235,10 +196,6 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
         for (let b = 0; b < BEAMS; b++) {
           rangeBias[b] = ou(rangeBias[b], RANGE_BIAS, RANGE_BIAS_TAU, dt);
           const t = world.raycast(mouseX, mouseY, BEAM_COS[b], BEAM_SIN[b]);
-          beams[b].x = mouseX + t * BEAM_COS[b];
-          beams[b].y = mouseY + t * BEAM_SIN[b];
-          beams[b].hit = world.lastHit;
-          beams[b].valid = t < MAX_RANGE;
           valid[b] = t < MAX_RANGE ? 1 : 0;
           ranges[b] = Math.max(0, t + rangeBias[b] + gauss() * (RANGE_NOISE + RANGE_NOISE_PER_PX * t));
         }
@@ -260,11 +217,6 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
         // keep the cloud and search outward from it.
         kidnapped = true;
         searching = everPresent;
-        if (searching) {
-          searchX = mcl.mean.x;
-          searchY = mcl.mean.y;
-          searchStart = performance.now();
-        }
         everPresent = true;
       }
       present = true;
@@ -302,7 +254,6 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
     gsap.ticker.add(tick);
 
     return () => {
-      redrawRef.current = () => {};
       gsap.ticker.remove(tick);
       ro.disconnect();
       window.removeEventListener("resize", resize);

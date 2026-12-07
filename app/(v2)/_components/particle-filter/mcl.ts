@@ -59,11 +59,7 @@ export class World {
   }
 
   // Distance from (x, y) along (c, s) to the first text box or screen edge.
-  // The text box the last raycast stopped at, or null for a screen edge.
-  lastHit: Rect | null = null;
-
   raycast(x: number, y: number, c: number, s: number) {
-    let hit: Rect | null = null;
     let t = Infinity;
     if (c > 0) t = (this.width - x) / c;
     else if (c < 0) t = -x / c;
@@ -76,12 +72,8 @@ export class World {
       const near = Math.max(Math.min(tx1, tx2), Math.min(ty1, ty2));
       const far = Math.min(Math.max(tx1, tx2), Math.max(ty1, ty2));
       // near > 0: starting inside a box (cursor over text) sees out of it.
-      if (far >= near && near > 0 && near < t) {
-        t = near;
-        hit = r;
-      }
+      if (far >= near && near > 0 && near < t) t = near;
     }
-    this.lastHit = hit;
     return t;
   }
 }
@@ -140,9 +132,6 @@ export class Mcl {
   private ny: Float32Array;
   private nvx: Float32Array;
   private nvy: Float32Array;
-  // Tunable at runtime (see ERR_SIGMA and TEMPER above).
-  errSigma = ERR_SIGMA;
-  temper = TEMPER;
   // How well the best particle explains the last readings: its per-beam
   // likelihood, 1 = every beam exactly as expected, ~0.05 = nothing matches.
   bestFit = 0;
@@ -168,8 +157,8 @@ export class Mcl {
     for (let i = 0; i < this.n; i++) {
       this.x[i] = rand() * width;
       this.y[i] = rand() * height;
-      this.vx[i] = gauss() * this.errSigma;
-      this.vy[i] = gauss() * this.errSigma;
+      this.vx[i] = gauss() * ERR_SIGMA;
+      this.vy[i] = gauss() * ERR_SIGMA;
     }
     this.w.fill(1 / this.n);
     // Spread of a uniform distribution, so anything reading the estimate
@@ -186,7 +175,7 @@ export class Mcl {
   // each particle's own drifting error velocity.
   predict(dx: number, dy: number, dt: number, width: number, height: number) {
     const decay = Math.exp(-dt / ERR_TAU);
-    const kick = this.errSigma * Math.sqrt(1 - decay * decay);
+    const kick = ERR_SIGMA * Math.sqrt(1 - decay * decay);
     const { x, y, vx, vy, n } = this;
     for (let i = 0; i < n; i++) {
       vx[i] = vx[i] * decay + gauss() * kick;
@@ -229,7 +218,7 @@ export class Mcl {
     this.bestFit = Math.exp(maxL / beams);
 
     let sum = 0;
-    for (let i = 0; i < n; i++) sum += w[i] *= Math.exp((lw[i] - maxL) * this.temper);
+    for (let i = 0; i < n; i++) sum += w[i] *= Math.exp((lw[i] - maxL) * TEMPER);
 
     // Estimate: weighted mean and covariance.
     let mx = 0, my = 0;
