@@ -306,11 +306,9 @@ function ringVisibility(s: Scene) {
   return ringsShown;
 }
 
-// Fixed ring levels, in particles per 6px cell after blur. Fully spread out
-// averages ~0.04 per cell (random clumps up to ~0.2), so nothing reaches a
-// ring; locked on peaks ~16. The outer ring forms once the cloud is under
-// ~240px rms, the inner one under ~55px.
-const CONTOUR_OUTER = 0.3;
+// Fixed ring levels, in particles per 6px cell after blur. Spread out
+// (~0.04 per cell) nothing is dense enough for a ring; locked on peaks ~16.
+const CONTOUR_OUTER = 1.5;
 const CONTOUR_INNER = 6;
 const dotsLayer = new TrailLayer(0.12);
 const dotsThin = new PoissonThin(EVEN_SPACING);
