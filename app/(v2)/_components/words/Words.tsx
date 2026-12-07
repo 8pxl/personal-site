@@ -1,32 +1,47 @@
+import Link from "next/link";
 import { getWords } from "@/content/words";
+import Clamp from "./Clamp";
 
-// The "words" feed: everything in content/words/, newest first. Each entry is
-// a quiet date · kind line, an optional title, then the text with its line
-// breaks kept (so poems keep their shape and takes read as paragraphs).
+// The "words" feed: entries from content/words/, newest first. Each is a
+// quiet date · kind line, an optional title, then the text with its line
+// breaks and indentation kept (so poems keep their shape).
+// - On the home page (`limit`): the newest few, long ones cut off at 10 lines
+//   with a "more", and a link to the full stream at /words.
+// - On /words (no limit): everything, in full.
 // Read from disk at render, so a new file shows up on the next load.
 const fmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-export default function Words() {
-  const words = getWords();
+export default function Words({ limit }: { limit?: number }) {
+  const all = getWords();
+  const words = limit ? all.slice(0, limit) : all;
   if (words.length === 0) return null;
   return (
-    <div className="flex flex-col gap-20">
-      {words.map((w) => (
-        <article key={w.slug}>
-          <p className="text-sm text-fg/40">
-            <time dateTime={w.slug.slice(0, 10)}>{fmt.format(w.date).toLowerCase()}</time>
-            {w.kind ? <> · {w.kind}</> : null}
-          </p>
-          {w.title ? <h3 className="mt-2 font-medium">{w.title}</h3> : null}
-          <div
-            className={`mt-3 whitespace-pre-wrap text-fg/80 ${
-              w.kind === "poem" ? "leading-loose" : "leading-relaxed"
-            }`}
-          >
-            {w.body}
-          </div>
-        </article>
-      ))}
-    </div>
+    <>
+      <div className="flex flex-col gap-20">
+        {words.map((w) => {
+          // The leading also goes on the Clamp, whose 10-line cap is in `lh`.
+          const leading = w.kind === "poem" ? "leading-loose" : "leading-relaxed";
+          const body = <div className={`whitespace-pre-wrap text-fg/80 ${leading}`}>{w.body}</div>;
+          return (
+            <article key={w.slug}>
+              <p className="text-sm text-fg/40">
+                <time dateTime={w.slug.slice(0, 10)}>{fmt.format(w.date).toLowerCase()}</time>
+                {w.kind ? <> · {w.kind}</> : null}
+              </p>
+              {w.title ? <h3 className="mt-2 font-medium">{w.title}</h3> : null}
+              <div className="mt-3">{limit ? <Clamp className={leading}>{body}</Clamp> : body}</div>
+            </article>
+          );
+        })}
+      </div>
+      {limit ? (
+        <Link
+          href="/words"
+          className="mt-20 inline-block text-sm underline decoration-fg/30 underline-offset-4 transition-colors hover:decoration-fg"
+        >
+          all words →
+        </Link>
+      ) : null}
+    </>
   );
 }

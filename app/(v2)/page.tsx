@@ -92,7 +92,7 @@ export default function Home() {
       </section>
       <section aria-labelledby="words" className="pb-56">
         <WorkHeader id="words" title="words" />
-        <Words />
+        <Words limit={5} />
       </section>
     </div>
   );

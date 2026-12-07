@@ -1,0 +1,21 @@
+kind: poem
+title: placeholder long poem
+
+placeholder line 1, long enough to show the cut-off
+placeholder line 2, long enough to show the cut-off
+placeholder line 3, long enough to show the cut-off
+placeholder line 4, long enough to show the cut-off
+placeholder line 5, long enough to show the cut-off
+placeholder line 6, long enough to show the cut-off
+placeholder line 7, long enough to show the cut-off
+placeholder line 8, long enough to show the cut-off
+placeholder line 9, long enough to show the cut-off
+placeholder line 10, long enough to show the cut-off
+placeholder line 11, long enough to show the cut-off
+placeholder line 12, long enough to show the cut-off
+placeholder line 13, long enough to show the cut-off
+placeholder line 14, long enough to show the cut-off
+placeholder line 15, long enough to show the cut-off
+placeholder line 16, long enough to show the cut-off
+placeholder line 17, long enough to show the cut-off
+placeholder line 18, long enough to show the cut-off
