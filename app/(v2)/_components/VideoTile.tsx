@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useSmoothCorners } from "@lisse/react";
+import { SMOOTHING } from "./Squircle";
 
 // A muted, looping clip.
 // - Loading: nothing is fetched until it's within ~400px of the screen
@@ -20,6 +22,8 @@ export default function VideoTile({
   controls?: boolean;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
+  // Squircle corners (see Squircle.tsx).
+  useSmoothCorners(ref, { radius: 12, smoothing: SMOOTHING }, { autoEffects: false, fallbackBorderRadius: "12px" });
 
   useEffect(() => {
     const video = ref.current;
@@ -63,7 +67,9 @@ export default function VideoTile({
       loop
       playsInline
       preload="none"
-      className="aspect-video w-full rounded-xl bg-fg/5 object-cover"
+      className="aspect-video w-full bg-fg/5 object-cover"
+      // rounded until the squircle clip lands
+      style={{ borderRadius: "12px" }}
     />
   );
 }

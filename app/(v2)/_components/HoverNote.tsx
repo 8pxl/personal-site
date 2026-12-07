@@ -9,6 +9,7 @@
 // the page wipe (used for /photos, which opens over the page); external ones
 // (http...) open in a new tab, with `icon` as a favicon badge like
 // PreviewLink's.
+// Squircle corners on the card and its photo (Squircle.tsx).
 // On touch screens a plain note (no href) opens on tap instead: there's no
 // hover, and Safari doesn't focus a tapped button. A tap elsewhere or a
 // scroll closes it, and it's nudged sideways to stay on screen.
@@ -18,6 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Badge } from "./PreviewLink";
+import Squircle from "./Squircle";
 
 const EDGE = 16; // px: closest a tapped-open note comes to the screen edge
 
@@ -122,29 +124,31 @@ export default function HoverNote({
         role="tooltip"
         data-cloud-cover=""
         style={shift ? { translate: `${shift}px 0` } : undefined}
-        className={`pointer-events-none invisible absolute top-full left-0 z-30 mt-3 origin-top-left scale-[0.97] border border-fg/10 bg-surface text-sm text-fg/70 opacity-0 ${
-          image ? `${portrait ? "w-56" : "w-80"} rounded-2xl p-2` : "rounded-xl px-3 py-2 whitespace-nowrap"
-        } shadow-[0_12px_32px_rgba(27,25,23,0.16)] transition-[opacity,scale,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-focus-within:visible group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-150 group-data-[open]:visible group-data-[open]:scale-100 group-data-[open]:opacity-100 motion-reduce:scale-100`}
+        className={`pointer-events-none invisible absolute top-full left-0 z-30 mt-3 origin-top-left scale-[0.97] text-sm text-fg/70 opacity-0 ${
+          image ? (portrait ? "w-56" : "w-80") : "whitespace-nowrap"
+        } [filter:drop-shadow(0_12px_16px_rgba(27,25,23,0.16))] transition-[opacity,scale,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-focus-within:visible group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-150 group-data-[open]:visible group-data-[open]:scale-100 group-data-[open]:opacity-100 motion-reduce:scale-100`}
       >
-        {image ? (
-          <>
-            <span className="block overflow-hidden rounded-xl border border-fg/10">
-              <Image
-                src={image.src}
-                alt=""
-                width={image.width}
-                height={image.height}
-                sizes={portrait ? "208px" : "304px"}
-                loading="lazy"
-                fetchPriority="low"
-                className="block h-auto w-full"
-              />
-            </span>
-            <span className="block px-2 pt-2.5 pb-1.5 leading-relaxed">{note}</span>
-          </>
-        ) : (
-          note
-        )}
+        <Squircle radius={image ? 16 : 12} border className={`block bg-surface ${image ? "p-2" : "px-3 py-2"}`}>
+          {image ? (
+            <>
+              <Squircle radius={12} border className="block overflow-hidden">
+                <Image
+                  src={image.src}
+                  alt=""
+                  width={image.width}
+                  height={image.height}
+                  sizes={portrait ? "208px" : "304px"}
+                  loading="lazy"
+                  fetchPriority="low"
+                  className="block h-auto w-full"
+                />
+              </Squircle>
+              <span className="block px-2 pt-2.5 pb-1.5 leading-relaxed">{note}</span>
+            </>
+          ) : (
+            note
+          )}
+        </Squircle>
       </span>
     </span>
   );

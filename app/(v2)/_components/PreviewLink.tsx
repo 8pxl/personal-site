@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Squircle from "./Squircle";
 
 type Props = {
   href: string;
@@ -76,11 +77,12 @@ export default function PreviewLink({
       <span
         aria-hidden
         data-cloud-cover=""
-        className="pointer-events-none invisible absolute top-full left-0 z-20 mt-2 w-80 origin-top-left scale-[0.96] rounded-2xl border border-fg/10 bg-surface p-2 text-left opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.18)] transition-[opacity,scale,visibility] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] select-none group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-100 group-focus-visible:visible group-focus-visible:scale-100 group-focus-visible:opacity-100 motion-reduce:scale-100"
+        className="pointer-events-none invisible absolute top-full left-0 z-20 mt-2 w-80 origin-top-left scale-[0.96] text-left opacity-0 [filter:drop-shadow(0_12px_16px_rgba(27,25,23,0.18))] transition-[opacity,scale,visibility] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] select-none group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-100 group-focus-visible:visible group-focus-visible:scale-100 group-focus-visible:opacity-100 motion-reduce:scale-100"
       >
-        <span className="block overflow-hidden rounded-xl border border-fg/10">
-          <Image src={preview} alt="" width={previewSize[0]} height={previewSize[1]} sizes="304px" loading="lazy" fetchPriority="low" className="block h-auto w-full" />
-        </span>
+        <Squircle radius={16} border className="block bg-surface p-2">
+          <Squircle radius={12} border className="block overflow-hidden">
+            <Image src={preview} alt="" width={previewSize[0]} height={previewSize[1]} sizes="304px" loading="lazy" fetchPriority="low" className="block h-auto w-full" />
+        </Squircle>
         <span className="flex items-center justify-between gap-3 px-2 pt-3 text-[15px]">
           <span className="flex items-center gap-2 font-medium">
             <Badge icon={icon} iconBg={iconBg} iconScale={iconScale} />
@@ -89,6 +91,7 @@ export default function PreviewLink({
           <span className="text-fg/45">{domain}</span>
         </span>
         <span className="block px-2 pt-1.5 pb-2 text-sm leading-relaxed text-fg/60">{description}</span>
+        </Squircle>
       </span>
     </a>
   );
