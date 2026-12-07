@@ -71,7 +71,7 @@ export default function Home() {
             >
               georgia tech
             </PreviewLink>
-            , previously working @{" "}
+            , previously working at{" "}
             <PreviewLink
               href="https://www.respan.ai"
               icon="/links/respan-icon.svg"
@@ -85,7 +85,7 @@ export default function Home() {
             >
               respan
             </PreviewLink>{" "}
-            (yc w24). spending next summer in costa mesa with{" "}
+            (yc w24). spending next summer with{" "}
             <PreviewLink
               href="https://www.anduril.com"
               icon="/links/anduril-icon.png"
