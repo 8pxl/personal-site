@@ -8,15 +8,24 @@ import { useEffect, useRef } from "react";
 //   compete with the text and images people see first.
 // - Playing: only while at least a quarter is on screen, so several on a page
 //   aren't all decoding at once.
-// With reduced motion it doesn't autoplay and shows controls instead.
-export default function VideoTile({ src, label }: { src: string; label: string }) {
+// With reduced motion it doesn't autoplay and shows controls instead (unless
+// `controls={false}`, e.g. when the tile is itself a link).
+export default function VideoTile({
+  src,
+  label,
+  controls = true,
+}: {
+  src: string;
+  label: string;
+  controls?: boolean;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const video = ref.current;
     if (!video) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) video.controls = true;
+    if (reduce && controls) video.controls = true;
 
     const near = new IntersectionObserver(
       ([entry]) => {
@@ -43,7 +52,7 @@ export default function VideoTile({ src, label }: { src: string; label: string }
       near.disconnect();
       visible?.disconnect();
     };
-  }, []);
+  }, [controls]);
 
   return (
     <video

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Peralta } from "next/font/google";
 import PreviewLink from "./_components/PreviewLink";
-import WorkLab from "./_components/work/WorkLab";
+import Work from "./_components/work/Work";
 import ChromeLab from "./_components/chrome/ChromeLab";
 import Socials from "./_components/Socials";
 import PhotoStack from "./_components/PhotoStack";
@@ -65,12 +65,12 @@ export default function Home() {
         </div>
       </header>
       <PhotoStack />
-      <section aria-labelledby="work" className="mt-32 pb-32">
+      <section aria-labelledby="work" className="mt-56 pb-56">
         <h2 id="work" className="text-lg font-medium">work</h2>
-        <hr className="v2-divider mt-3 mb-8 border-fg/15" />
-        {/* Prototype: caption layouts behind a picker. Videos stay out of
-            the load reveal (fading a layer with a decoding video stutters). */}
-        <WorkLab />
+        <hr className="v2-divider mt-3 mb-20 border-fg/15" />
+        {/* Videos stay out of the load reveal (fading a layer with a
+            decoding video stutters). */}
+        <Work />
       </section>
       {/* Prototype: chrome themes for the whole page (picker at the top). */}
       <ChromeLab />
