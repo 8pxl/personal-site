@@ -1,5 +1,7 @@
-// Ways of drawing the particle cloud. Same filter, same belief; only the look
-// changes. Each draws into a canvas already scaled for devicePixelRatio.
+// How the particle cloud is drawn ("Search -> Contour"): evenly spaced dots
+// while the filter searches, handing off to density contour rings as it
+// converges. Draws into a canvas already scaled for devicePixelRatio.
+// Earlier explorations (halftone, ink, trails, ghosts...) are in git history.
 
 export type Scene = {
   vw: number;
@@ -59,46 +61,6 @@ function drawDots(ctx: CanvasRenderingContext2D, s: Scene, color: string, radius
   const size = radius * 2;
   for (let i = 0; i < s.n; i++) {
     if (mask[i]) ctx.drawImage(sprite, s.x[i] - radius, s.y[i] - radius, size, size);
-  }
-}
-
-// Density cap: at most `cap` particles drawn per `cell` x `cell` px square,
-// so a converged cloud isn't 1500 dots stacked into a blob. Particles drawn
-// last frame get first claim on their cell, so the drawn set doesn't flicker
-// as resampling shuffles them.
-class DensityCap {
-  private counts = new Uint8Array(0);
-  private prev = new Uint8Array(0);
-  mask = new Uint8Array(0);
-
-  constructor(private cell: number, private cap = 1) {}
-
-  update(s: Scene) {
-    const { cell, cap } = this;
-    const cols = Math.ceil(s.vw / cell) + 1, rows = Math.ceil(s.vh / cell) + 1;
-    const cells = cols * rows;
-    if (this.counts.length < cells) this.counts = new Uint8Array(cells);
-    else this.counts.fill(0, 0, cells);
-    if (this.mask.length !== s.n) {
-      this.mask = new Uint8Array(s.n);
-      this.prev = new Uint8Array(s.n);
-    }
-    const { counts, mask, prev } = this;
-    prev.set(mask);
-    mask.fill(0);
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < s.n; i++) {
-        if (mask[i] || (pass === 0) !== (prev[i] === 1)) continue;
-        const cx = Math.min(cols - 1, Math.max(0, (s.x[i] / cell) | 0));
-        const cy = Math.min(rows - 1, Math.max(0, (s.y[i] / cell) | 0));
-        const c = cy * cols + cx;
-        if (counts[c] < cap) {
-          counts[c]++;
-          mask[i] = 1;
-        }
-      }
-    }
-    return mask;
   }
 }
 
@@ -256,62 +218,11 @@ class DensityField {
   }
 }
 
-// ---- renderers ------------------------------------------------------------------
+// ---- Search -> Contour ------------------------------------------------------------
 
-// 0. Reference: faint dots fading into short dotted trails, density-capped.
-const trailsLayer = new TrailLayer(0.12);
-const trailsCap = new DensityCap(6);
-const trails: Renderer = {
-  name: "Trails",
-  lingerMs: 700,
-  draw(ctx, s) {
-    const layer = trailsLayer.begin(ctx, s);
-    layer.globalAlpha = 0.35;
-    drawDots(layer, s, s.fg, 1.2, trailsCap.update(s));
-    trailsLayer.end(ctx, s);
-  },
-};
-
-// 1. Halftone: dots on a fixed grid, each sized by how many particles fall in
-//    its cell. Converged: a clean halftone spot. Spread out: a field of tiny
-//    dots. Order instead of noise.
-const HALFTONE_CELL = 8;
-const HALFTONE_FULL = 12; // particles in a cell for a full-size dot
-const halftoneField = new DensityField(HALFTONE_CELL, 0, 0.12);
-function drawHalftone(ctx: CanvasRenderingContext2D, s: Scene, alpha: number, field = halftoneField) {
-  field.update(s);
-  const { cols, rows, shown, cell } = field;
-  const maxR = cell * 0.42;
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = s.fg;
-  ctx.beginPath();
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const v = shown[y * cols + x];
-      if (v < 0.05) continue;
-      const r = maxR * Math.sqrt(Math.min(1, v / HALFTONE_FULL));
-      if (r < 0.35) continue;
-      const cx = (x + 0.5) * cell, cy = (y + 0.5) * cell;
-      ctx.moveTo(cx + r, cy);
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    }
-  }
-  ctx.fill();
-}
-const halftone: Renderer = {
-  name: "Halftone",
-  lingerMs: 700,
-  draw(ctx, s) {
-    ctx.clearRect(0, 0, s.vw, s.vh);
-    drawHalftone(ctx, s, 0.85);
-  },
-};
-
-// 2. Fade when confident: trails at full strength while the filter is
-//    searching (wide cloud), fading almost away once it has converged.
+// Dots: hidden once the cloud is under ~60px rms (locked on reads ~30-50px),
+// fully visible from ~200px (searching).
 let fadeShown = 1;
-// Hidden once the cloud is under ~60px rms (locked on reads ~30-50px), fully
-// visible from ~200px (searching).
 const FADE_HIDDEN_BELOW = 60;
 const FADE_FULL_ABOVE = 200;
 function confidenceFade(s: Scene) {
@@ -320,60 +231,6 @@ function confidenceFade(s: Scene) {
   fadeShown = target > fadeShown ? target : fadeShown + (target - fadeShown) * ease(s.dt, 0.35);
   return fadeShown;
 }
-const fadeLayer = new TrailLayer(0.12);
-const fadeCap = new DensityCap(6);
-const fade: Renderer = {
-  name: "Fade",
-  lingerMs: 1500,
-  draw(ctx, s) {
-    const layer = fadeLayer.begin(ctx, s);
-    layer.globalAlpha = 0.35 * confidenceFade(s);
-    drawDots(layer, s, s.fg, 1.2, fadeCap.update(s));
-    fadeLayer.end(ctx, s);
-  },
-};
-
-// 3. Halo: dots shrink and fade with distance from the estimate, giving the
-//    cloud a soft round falloff instead of a ragged edge.
-const haloLayer = new TrailLayer(0.12);
-const haloCap = new DensityCap(6);
-const halo: Renderer = {
-  name: "Halo",
-  lingerMs: 700,
-  draw(ctx, s) {
-    const layer = haloLayer.begin(ctx, s);
-    const mask = haloCap.update(s);
-    const sd = Math.max(8, spread(s));
-    const sprite = dotSprite(s.fg, 2);
-    for (let i = 0; i < s.n; i++) {
-      if (!mask[i]) continue;
-      const d2 = ((s.x[i] - s.mean.x) ** 2 + (s.y[i] - s.mean.y) ** 2) / (sd * sd);
-      const p = Math.exp(-0.5 * d2);
-      const r = 0.5 + 1.5 * p;
-      layer.globalAlpha = 0.1 + 0.4 * p;
-      layer.drawImage(sprite, s.x[i] - r, s.y[i] - r, r * 2, r * 2);
-    }
-    haloLayer.end(ctx, s);
-  },
-};
-
-// 4. Even: the same trails, but the drawn dots are Poisson-disk thinned, so
-//    they sit evenly spaced (blue noise) rather than in random clumps.
-const evenLayer = new TrailLayer(0.12);
-const evenThin = new PoissonThin(EVEN_SPACING);
-const even: Renderer = {
-  name: "Even",
-  lingerMs: 700,
-  draw(ctx, s) {
-    const layer = evenLayer.begin(ctx, s);
-    layer.globalAlpha = 0.4;
-    drawDots(layer, s, s.fg, 1.2, evenThin.update(s));
-    evenLayer.end(ctx, s);
-  },
-};
-
-// 5. Contour: no dots; the cloud's density drawn as two soft contour lines
-//    (marching squares over a blurred, eased density grid).
 const contourField = new DensityField(6, 2, 0.15);
 // Marching-squares edge pairs per case; edges 0 top, 1 right, 2 bottom, 3 left.
 const MS: number[][] = [
@@ -436,161 +293,35 @@ function drawContours(
     ctx.stroke();
   }
 }
-const contour: Renderer = {
-  name: "Contour",
-  lingerMs: 900,
-  draw(ctx, s) {
-    ctx.clearRect(0, 0, s.vw, s.vh);
-    drawContours(ctx, s);
-  },
-};
+// Rings: start fading in under ~320px rms and are fully visible below
+// ~150px, well before the dots go, so for a while both show. They also need
+// the density to reach their fixed level to exist at all.
+const RINGS_HIDDEN_ABOVE = 320;
+const RINGS_FULL_BELOW = 150;
+let ringsShown = 0;
+function ringVisibility(s: Scene) {
+  const target = 1 - smoothstep(RINGS_FULL_BELOW, RINGS_HIDDEN_ABOVE, spread(s));
+  // Vanish instantly on a rescatter; fade in gently as the cloud tightens.
+  ringsShown = target < ringsShown ? target : ringsShown + (target - ringsShown) * ease(s.dt, 0.35);
+  return ringsShown;
+}
 
-// 6. Tight: the Trails look, with the filter retuned for a cursor-sized cloud
-//    (less process noise, more trust in each reading).
-const tightLayer = new TrailLayer(0.12);
-const tightCap = new DensityCap(5);
-const tight: Renderer = {
-  name: "Tight",
-  lingerMs: 700,
-  tuning: { errSigma: 15, temper: 0.06 },
-  draw(ctx, s) {
-    const layer = tightLayer.begin(ctx, s);
-    layer.globalAlpha = 0.35;
-    drawDots(layer, s, s.fg, 1.2, tightCap.update(s));
-    tightLayer.end(ctx, s);
-  },
-};
-
-// 7. Halftone + Fade: a halftone spot while searching that fades to a faint
-//    halftone aura once converged.
-const halftoneFade: Renderer = {
-  name: "Halftone + Fade",
-  lingerMs: 1500,
-  draw(ctx, s) {
-    ctx.clearRect(0, 0, s.vw, s.vh);
-    drawHalftone(ctx, s, 0.85 * Math.max(0.25, confidenceFade(s)));
-  },
-};
-
-// 8. Ink: halftone whose dots grow fast and shrink slowly, so the cloud
-//    leaves a wake of dots tapering away behind it. Trails made of dot size,
-//    not transparency.
-const inkField = new DensityField(HALFTONE_CELL, 0, 0.06, 0.7);
-const ink: Renderer = {
-  name: "Ink",
-  lingerMs: 3500,
-  draw(ctx, s) {
-    ctx.clearRect(0, 0, s.vw, s.vh);
-    drawHalftone(ctx, s, 0.85, inkField);
-  },
-};
-
-// 9. Echo: the halftone drawn into a fading trail layer, so faint copies of
-//    the pattern smear out behind the moving cloud.
-const echoLayer = new TrailLayer(0.25);
-const echoField = new DensityField(HALFTONE_CELL, 0, 0.12);
-const echo: Renderer = {
-  name: "Echo",
-  lingerMs: 1500,
-  draw(ctx, s) {
-    const layer = echoLayer.begin(ctx, s);
-    // Redrawn every frame into a fading layer, so it settles near ~85%.
-    drawHalftone(layer, s, 0.25, echoField);
-    echoLayer.end(ctx, s);
-  },
-};
-
-// 11. Grid trails: Trails' fade and timing, but the dots are snapped to the
-//     halftone grid and sized by the particle count in each cell. The density
-//     barely eases (30ms), so the trail comes from the fading layer alone.
-const gridTrailsLayer = new TrailLayer(0.12);
-const gridTrailsField = new DensityField(HALFTONE_CELL, 0, 0.03);
-const gridTrails: Renderer = {
-  name: "Grid trails",
-  lingerMs: 700,
-  draw(ctx, s) {
-    const layer = gridTrailsLayer.begin(ctx, s);
-    drawHalftone(layer, s, 0.35, gridTrailsField);
-    gridTrailsLayer.end(ctx, s);
-  },
-};
-
-// 12. Fade + size: Fade's dots, each sized like a halftone dot by how many
-//     particles share its grid cell: big in the dense middle, tiny stragglers.
-const fadeSizedLayer = new TrailLayer(0.12);
-const fadeSizedCap = new DensityCap(6);
-const fadeSizedField = new DensityField(HALFTONE_CELL, 0, 0.03);
-const fadeSized: Renderer = {
-  name: "Fade + size",
-  lingerMs: 1500,
-  draw(ctx, s) {
-    const layer = fadeSizedLayer.begin(ctx, s);
-    fadeSizedField.update(s);
-    const { cols, rows, shown, cell } = fadeSizedField;
-    const maxR = cell * 0.42;
-    const mask = fadeSizedCap.update(s);
-    const sprite = dotSprite(s.fg, maxR);
-    layer.globalAlpha = 0.35 * confidenceFade(s);
-    for (let i = 0; i < s.n; i++) {
-      if (!mask[i]) continue;
-      const cx = Math.min(cols - 1, Math.max(0, (s.x[i] / cell) | 0));
-      const cy = Math.min(rows - 1, Math.max(0, (s.y[i] / cell) | 0));
-      const r = maxR * Math.sqrt(Math.min(1, shown[cy * cols + cx] / HALFTONE_FULL));
-      if (r < 0.35) continue;
-      layer.drawImage(sprite, s.x[i] - r, s.y[i] - r, r * 2, r * 2);
-    }
-    fadeSizedLayer.end(ctx, s);
-  },
-};
-
-// 13. Even + Fade + Contour: evenly spaced trail dots that fade away as the
-//     filter locks on, under contour lines that stay, so a converged cloud
-//     reads as a clean outline.
-const efcLayer = new TrailLayer(0.12);
-const efcThin = new PoissonThin(EVEN_SPACING);
-const evenFadeContour: Renderer = {
-  name: "Even + Fade + Contour",
-  lingerMs: 1500,
-  draw(ctx, s) {
-    const layer = efcLayer.begin(ctx, s);
-    layer.globalAlpha = 0.4 * confidenceFade(s);
-    drawDots(layer, s, s.fg, 1.2, efcThin.update(s));
-    efcLayer.end(ctx, s);
-    drawContours(ctx, s);
-  },
-};
-
-// 14. Halftone + Contour: the halftone spot, lighter, with the contour lines
-//     drawn over it: dot texture inside, a crisp outline around.
-const halftoneContour: Renderer = {
-  name: "Halftone + Contour",
-  lingerMs: 900,
-  draw(ctx, s) {
-    ctx.clearRect(0, 0, s.vw, s.vh);
-    drawHalftone(ctx, s, 0.45);
-    drawContours(ctx, s);
-  },
-};
-
-// 15. Search -> Contour: evenly spaced dots while the filter searches; as it
-//     converges they fade out and contour rings at fixed densities appear
-//     and tighten. Spread out, nothing is dense enough for a ring (~0.04
-//     particles per cell vs ~16 at the peak when locked on).
-const CONTOUR_OUTER = 1.5; // particles per 6px cell, after blur
+// Fixed ring levels, in particles per 6px cell after blur. Spread out
+// (~0.04 per cell) nothing is dense enough for a ring; locked on peaks ~16.
+const CONTOUR_OUTER = 1;
 const CONTOUR_INNER = 6;
-const scLayer = new TrailLayer(0.12);
-const scThin = new PoissonThin(EVEN_SPACING);
+const dotsLayer = new TrailLayer(0.12);
+const dotsThin = new PoissonThin(EVEN_SPACING);
 const searchContour: Renderer = {
   name: "Search → Contour",
   lingerMs: 1500,
   draw(ctx, s) {
-    const searching = confidenceFade(s);
-    const layer = scLayer.begin(ctx, s);
-    layer.globalAlpha = 0.4 * searching;
-    drawDots(layer, s, s.fg, 1.2, scThin.update(s));
-    scLayer.end(ctx, s);
-    drawContours(ctx, s, { outer: CONTOUR_OUTER, inner: CONTOUR_INNER }, 1 - searching);
+    const layer = dotsLayer.begin(ctx, s);
+    layer.globalAlpha = 0.4 * confidenceFade(s);
+    drawDots(layer, s, s.fg, 1.2, dotsThin.update(s));
+    dotsLayer.end(ctx, s);
+    drawContours(ctx, s, { outer: CONTOUR_OUTER, inner: CONTOUR_INNER }, ringVisibility(s));
   },
 };
 
-export const RENDERERS: Renderer[] = [trails, gridTrails, halftone, ink, echo, fade, fadeSized, halo, even, contour, searchContour, evenFadeContour, halftoneContour, tight, halftoneFade];
+export const RENDERERS: Renderer[] = [searchContour];
