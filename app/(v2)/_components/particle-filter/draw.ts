@@ -22,6 +22,8 @@ export type Scene = {
   fg: string;
   // Text line boxes (viewport px): the cloud is partly erased behind them.
   text: readonly { left: number; top: number; right: number; bottom: number }[];
+  // Pop-ups showing right now (viewport px): the cloud is fully erased there.
+  covers: readonly { left: number; top: number; right: number; bottom: number }[];
 };
 
 // Keep drawing this long after the cloud settles, so fades finish.
@@ -622,7 +624,8 @@ export function drawCloud(ctx: CanvasRenderingContext2D, s: Scene) {
   unionInto(lastDrawn, layerBox);
   if (!isEmpty(drawnRings)) unionInto(lastDrawn, snapBox(drawnRings, 2, s));
 
-  knockOutText(ctx, s, dpr, lastDrawn);
+  knockOut(ctx, s.text, KNOCKOUT_STRENGTH, KNOCKOUT_PAD, dpr, lastDrawn);
+  knockOut(ctx, s.covers, 1, 2, dpr, lastDrawn);
 }
 
 // ---- text knockout ----------------------------------------------------------------
@@ -641,27 +644,29 @@ const KNOCKOUT_PAD = 6; // px around each line box
 const KNOCKOUT_FEATHER = 10; // px of soft edge
 const OFFSCREEN = 10000; // px
 
-function knockOutText(ctx: CanvasRenderingContext2D, s: Scene, dpr: number, region: Box) {
-  if (isEmpty(region) || s.text.length === 0) return;
-  const reach = KNOCKOUT_PAD + KNOCKOUT_FEATHER * 2;
+function knockOut(
+  ctx: CanvasRenderingContext2D,
+  rects: Scene["text"],
+  strength: number,
+  pad: number,
+  dpr: number,
+  region: Box
+) {
+  if (isEmpty(region) || rects.length === 0) return;
+  const reach = pad + KNOCKOUT_FEATHER * 2;
   ctx.save();
   ctx.globalCompositeOperation = "destination-out";
-  ctx.globalAlpha = KNOCKOUT_STRENGTH;
+  ctx.globalAlpha = strength;
   ctx.fillStyle = "#000";
   ctx.shadowColor = "#000";
   ctx.shadowBlur = KNOCKOUT_FEATHER * dpr;
   ctx.shadowOffsetX = OFFSCREEN * dpr;
   ctx.beginPath();
   let any = false;
-  for (const r of s.text) {
+  for (const r of rects) {
     // Only lines near what's actually drawn.
     if (r.right + reach < region.x0 || r.left - reach > region.x1 || r.bottom + reach < region.y0 || r.top - reach > region.y1) continue;
-    ctx.rect(
-      r.left - KNOCKOUT_PAD - OFFSCREEN,
-      r.top - KNOCKOUT_PAD,
-      r.right - r.left + KNOCKOUT_PAD * 2,
-      r.bottom - r.top + KNOCKOUT_PAD * 2
-    );
+    ctx.rect(r.left - pad - OFFSCREEN, r.top - pad, r.right - r.left + pad * 2, r.bottom - r.top + pad * 2);
     any = true;
   }
   if (any) ctx.fill();

@@ -12,7 +12,6 @@ type Props = {
   iconScale?: number;
   // A preview of the site, shown in a card on hover / keyboard focus.
   preview: string;
-  previewAlt: string;
   children: React.ReactNode;
 };
 
@@ -21,7 +20,7 @@ type Props = {
 // and leaves instantly; it grows from 96% out of the link's corner with a
 // strong ease-out. Reduced motion: fade only. Tailwind's hover variant only
 // applies on devices that can actually hover.
-export default function PreviewLink({ href, icon, iconBg = "#fff", iconScale = 0.7, preview, previewAlt, children }: Props) {
+export default function PreviewLink({ href, icon, iconBg = "#fff", iconScale = 0.7, preview, children }: Props) {
   // An <img> keeps its natural size unless sized explicitly (insets alone
   // don't stretch it), so position and size are both set.
   const iconBox = {
@@ -52,11 +51,14 @@ export default function PreviewLink({ href, icon, iconBg = "#fff", iconScale = 0
       <span className="decoration-fg/30 underline-offset-4 group-hover:underline group-focus-visible:underline">
         {children}
       </span>
+      {/* Decorative (the link already says where it goes): aria-hidden with
+          empty alt, so its text never ends up in copied selections. */}
       <span
         aria-hidden
+        data-cloud-cover=""
         className="pointer-events-none absolute top-full left-0 z-20 mt-2 w-72 origin-top-left scale-[0.96] overflow-hidden rounded-xl border border-fg/10 bg-bg opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.18)] transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-100 group-hover:opacity-100 group-hover:delay-100 group-focus-visible:scale-100 group-focus-visible:opacity-100 motion-reduce:scale-100"
       >
-        <Image src={preview} alt={previewAlt} width={800} height={420} sizes="288px" loading="eager" className="block h-auto w-full" />
+        <Image src={preview} alt="" width={800} height={420} sizes="288px" loading="eager" className="block h-auto w-full" />
       </span>
     </a>
   );

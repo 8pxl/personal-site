@@ -40,11 +40,15 @@ const ou = (v: number, sigma: number, tau: number, dt: number) => {
 // What the beams can hit: the line boxes of every visible text node, plus
 // media (videos, and anything marked data-obstacle, like the photo pile) as
 // solid boxes. Text is also returned on its own: only text gets the cloud
-// faded behind it.
+// faded behind it. Text inside pop-ups (data-cloud-cover: tooltips, link
+// previews) is skipped; it's usually hidden.
 function collectObstacles(root: Element | null): { all: Rect[]; text: Rect[] } {
   const rects: Rect[] = [];
   if (!root) return { all: rects, text: rects };
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) =>
+      node.parentElement?.closest("[data-cloud-cover]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+  });
   const range = document.createRange();
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (!node.textContent?.trim()) continue;
@@ -79,6 +83,19 @@ export default function ParticleFilter() {
 
     const world = new World();
     let textRects: Rect[] = [];
+    // Pop-ups that are showing right now (tooltips, link previews): the cloud
+    // is erased over them entirely. Read each drawn frame; there are few.
+    const covers: Rect[] = [];
+    const visibleCovers = () => {
+      covers.length = 0;
+      root?.querySelectorAll("[data-cloud-cover]").forEach((el) => {
+        const style = getComputedStyle(el);
+        if (style.visibility === "hidden" || parseFloat(style.opacity) < 0.02) return;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) covers.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      });
+      return covers;
+    };
     const mcl = new Mcl(PARTICLES);
     const ranges = new Float32Array(BEAMS);
     const valid = new Uint8Array(BEAMS);
@@ -130,7 +147,7 @@ export default function ParticleFilter() {
     const draw = (dt: number) => {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
-      drawCloud(ctx, { vw, vh, dt, n: PARTICLES, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects });
+      drawCloud(ctx, { vw, vh, dt, n: PARTICLES, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects, covers: visibleCovers() });
     };
 
     // Moves the drawn dots toward the particles; returns whether they've

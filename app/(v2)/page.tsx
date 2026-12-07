@@ -4,6 +4,7 @@ import PreviewLink from "./_components/PreviewLink";
 import VideoTile from "./_components/VideoTile";
 import Socials from "./_components/Socials";
 import PhotoStack from "./_components/PhotoStack";
+import WhatIsThis from "./_components/WhatIsThis";
 
 const VIDEOS = [
   { src: "/assets/r1.mp4", label: "VEX robot" },
@@ -36,7 +37,6 @@ export default function Home() {
               icon="/links/gatech-icon.png"
               iconScale={0.92}
               preview="/links/gatech-preview.jpg"
-              previewAlt="Georgia Tech"
             >
               georgia tech
             </PreviewLink>
@@ -47,11 +47,13 @@ export default function Home() {
               iconBg="#1A1A1F"
               iconScale={0.62}
               preview="/links/respan-preview.jpg"
-              previewAlt="Respan: route, monitor, and evaluate every agent run"
             >
               respan
             </PreviewLink>{" "}
             (yc w24).
+          </p>
+          <p>
+            <WhatIsThis />
           </p>
         </div>
       </header>
