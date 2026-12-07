@@ -163,10 +163,38 @@ export default function ParticleFilter() {
       mapDirty = true;
     };
 
+    // The real cursor is hidden (v2.css); this arrow, drawn at the filter's
+    // estimate, stands in for it. Lightly smoothed so it doesn't jitter
+    // with each frame's noise.
+    let arrowX = NaN, arrowY = NaN;
+    let arrowBox = { x: 0, y: 0, w: 0, h: 0 };
+    const ARROW_TAU = 0.04; // s
+    const arrow = new Path2D("M0 0 L0 15.5 L4.2 11.6 L7 18 L9.6 16.9 L6.9 10.7 L12 10.7 Z");
+
     const draw = (dt: number) => {
+      ctx.clearRect(arrowBox.x, arrowBox.y, arrowBox.w, arrowBox.h);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
       drawCloud(ctx, { vw, vh, dt, n: mcl.n, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects, covers: visibleCovers(), idle: (performance.now() - lastMoveAt) / 1000 });
+
+      arrowBox = { x: 0, y: 0, w: 0, h: 0 };
+      if (!present) {
+        arrowX = arrowY = NaN;
+        return;
+      }
+      const k = reduceMotion || Number.isNaN(arrowX) ? 1 : 1 - Math.exp(-dt / ARROW_TAU);
+      arrowX = Number.isNaN(arrowX) ? mcl.mean.x : arrowX + (mcl.mean.x - arrowX) * k;
+      arrowY = Number.isNaN(arrowY) ? mcl.mean.y : arrowY + (mcl.mean.y - arrowY) * k;
+      ctx.save();
+      ctx.translate(arrowX, arrowY);
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#fff";
+      ctx.fillStyle = "#000";
+      ctx.stroke(arrow);
+      ctx.fill(arrow);
+      ctx.restore();
+      arrowBox = { x: Math.floor(arrowX) - 3, y: Math.floor(arrowY) - 3, w: 20, h: 25 };
     };
 
     // Moves the drawn dots toward the particles; returns whether they've
