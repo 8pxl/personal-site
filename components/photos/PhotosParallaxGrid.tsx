@@ -6,7 +6,7 @@ import { SplitText } from "gsap/SplitText";
 import { useGSAP } from "@gsap/react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTransitionState } from "next-transition-router";
-import type { Photo } from "./photosManifest";
+import type { Photo } from "@/content/photos";
 import PhotoLightbox from "./PhotoLightbox";
 
 type Expanded = {

@@ -1,5 +1,5 @@
 import ProjectTemplate from "@/components/projects/ProjectTemplate";
-import { getProject } from "@/components/projects/projectsData";
+import { getProject } from "@/content/projects";
 import { notFound } from "next/navigation";
 
 export default async function ProjectLayout({

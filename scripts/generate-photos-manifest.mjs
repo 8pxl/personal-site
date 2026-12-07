@@ -9,7 +9,7 @@ const __dirname = path.dirname(__filename);
 
 const repoRoot = path.resolve(__dirname, "..");
 const photosDir = path.resolve(repoRoot, "public", "photos");
-const outFile = path.resolve(repoRoot, "components", "photos", "photosManifest.ts");
+const outFile = path.resolve(repoRoot, "content", "photos.ts");
 
 const exts = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"]);
 

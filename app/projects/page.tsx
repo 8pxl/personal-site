@@ -1,5 +1,5 @@
 import { Link as TransitionLink } from "next-transition-router";
-import { projects } from "@/components/projects/projectsData";
+import { projects } from "@/content/projects";
 
 export default function Projects() {
   return (

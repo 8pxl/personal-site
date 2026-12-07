@@ -7,7 +7,7 @@ import { ScrollSmoother } from "gsap/ScrollSmoother";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useHover } from "@/context/HoverContext";
-import type { Photo } from "./photosManifest";
+import type { Photo } from "@/content/photos";
 
 const OPEN_DURATION = 0.3;
 const CLOSE_DURATION = 0.25;

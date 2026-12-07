@@ -1,15 +1,6 @@
-import { getProject, projects } from "@/components/projects/projectsData";
+import { getProject, projects } from "@/content/projects";
 import { notFound } from "next/navigation";
-
-import VexBody from "@/app/projects/_content/vex.mdx";
-import MarsBody from "@/app/projects/_content/mars.mdx";
-import KeejlibBody from "@/app/projects/_content/keejlib.mdx";
-
-const bodies = {
-  vex: VexBody,
-  mars: MarsBody,
-  keejlib: KeejlibBody,
-} as const;
+import { projectBodies } from "@/content/projects/bodies";
 
 export function generateStaticParams() {
   return projects.map((p) => ({ slug: p.slug }));
@@ -24,8 +15,7 @@ export default async function ProjectPage({
   const project = getProject(slug);
   if (!project) notFound();
 
-  const Body = (bodies as Record<string, React.ComponentType | undefined>)[slug];
-  if (!Body) notFound();
+  const Body = projectBodies[project.slug];
 
   return (
     <div className="font-js leading-relaxed">

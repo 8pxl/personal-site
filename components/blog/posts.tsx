@@ -1,5 +1,5 @@
 "use client"
-import { getPosts } from "@/util/postLoader";
+import { getPosts } from "@/content/posts";
 import { ReactNode, useRef } from "react";
 import { useHover } from "@/context/HoverContext";
 
