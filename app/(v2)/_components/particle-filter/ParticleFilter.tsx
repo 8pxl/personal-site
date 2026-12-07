@@ -266,5 +266,7 @@ export default function ParticleFilter() {
     };
   }, []);
 
-  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed top-0 left-0 z-10" />;
+  // Behind the page content: text (with its .text-halo) sits on top of the
+  // cloud.
+  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed top-0 left-0 -z-10" />;
 }
