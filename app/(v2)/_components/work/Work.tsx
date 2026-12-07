@@ -84,7 +84,7 @@ export default function Work() {
         aria-label={`${w.title}: open ${w.link?.label ?? "video"}`}
         onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}
         onFocus={() => setActive(i)}
-        className={`block rounded-xl outline-none transition-opacity duration-300 ease-out ${active === null || i === active ? "" : "opacity-35"}`}
+        className={`block rounded-xl outline-none transition-opacity duration-300 ease-out ${active === null || i === active ? "" : "opacity-50"}`}
       >
         <VideoTile src={w.video} label={w.title} controls={false} />
       </a>
