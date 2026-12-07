@@ -17,13 +17,14 @@ const SQUEEZE = 0.05; // frames shrink by up to 5% while moving fast
 // - Drag it sideways (mouse or touch; a mostly vertical touch drag still
 //   scrolls the page), flick it to throw, or use a horizontal wheel/trackpad
 //   swipe. Scrolling the page also pushes it along.
-// - Parallax: each photo is wider than its frame and slides against the
-//   frame's motion, so it seems to sit further back than the frame.
+// - Parallax: each frame is narrower than its photo (the photo always shows
+//   its full height), and the photo slides against the frame's motion, so
+//   it seems to sit further back than the frame.
 // - While it moves fast the frames shrink a touch, and settle back.
 // - Clicking a photo opens the grid (PhotoGrid), the photo growing into
 //   its place there.
 // Frames are sized from the strip's height (CSS) and each photo's aspect
-// ratio; JS only places them. The loop only runs while the strip is on
+// ratio less the parallax slack; JS only places them. The loop only runs while the strip is on
 // screen and something is moving. Reduced motion: no parallax, squeeze,
 // scroll push or glide; dragging still tracks 1:1.
 export default function PhotoCarousel() {
@@ -54,7 +55,7 @@ export default function PhotoCarousel() {
     const layout = () => {
       vw = track.clientWidth;
       const h = track.clientHeight;
-      widths = photos.map((p) => (h * p.width) / p.height);
+      widths = photos.map((p) => (h * p.width) / p.height / (1 + PARALLAX));
       let x = 0;
       starts = widths.map((w) => {
         const s = x;
@@ -242,14 +243,17 @@ export default function PhotoCarousel() {
     if (!grid) resume.current();
   }, [grid]);
 
-  const open = (i: number) => {
+  // `keyboard`: opened with Enter/Space (a click with no pointer), so focus
+  // comes back to the photo on close. With a pointer it doesn't, which
+  // would otherwise light up the focus ring.
+  const open = (i: number, keyboard: boolean) => {
     if (suppressClick.current) {
       suppressClick.current = false;
       return;
     }
     const frame = frames.current[i];
     if (!frame) return;
-    setGrid({ index: i, rect: frame.getBoundingClientRect(), shift: shifts.current[i] ?? 0, zoom: 1 + PARALLAX });
+    setGrid({ index: i, rect: frame.getBoundingClientRect(), shift: shifts.current[i] ?? 0, keyboard });
   };
 
   return (
@@ -270,10 +274,10 @@ export default function PhotoCarousel() {
             }}
             type="button"
             aria-label={`photo ${i + 1} of ${photos.length}: open the grid`}
-            onClick={() => open(i)}
+            onClick={(e) => open(i, e.detail === 0)}
             onFocus={() => bringIntoView.current(i)}
-            className="absolute top-0 left-0 h-full overflow-hidden rounded-xl bg-fg/5 outline-none will-change-transform focus-visible:ring-2 focus-visible:ring-accent"
-            style={{ aspectRatio: `${p.width} / ${p.height}` }}
+            className="absolute top-0 left-0 h-full overflow-hidden rounded-xl bg-fg/5 outline-none will-change-transform [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-accent"
+            style={{ aspectRatio: `${p.width} / ${p.height * (1 + PARALLAX)}` }}
           >
             <div
               ref={(el) => {
@@ -290,11 +294,7 @@ export default function PhotoCarousel() {
       {grid && (
         <PhotoGrid
           start={grid}
-          onClose={() => {
-            const i = grid.index;
-            setGrid(null);
-            frames.current[i]?.focus({ preventScroll: true });
-          }}
+          onClose={() => setGrid(null)}
         />
       )}
     </>

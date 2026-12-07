@@ -7,9 +7,10 @@ import { gsap } from "gsap";
 import { ScrollSmoother } from "gsap/ScrollSmoother";
 import { PHOTO_SIZES, mod, photos, pushSample, releaseVelocity } from "./shared";
 
-// Where the grid opens from: the carousel frame that was clicked, and how
-// its photo sat inside it (parallax shift in px, zoom).
-export type GridStart = { index: number; rect: DOMRect; shift: number; zoom: number };
+// Where the grid opens from: the carousel frame that was clicked, how far
+// its photo was slid inside it (parallax, px), and whether it was opened
+// from the keyboard (then focus moves in and back out again).
+export type GridStart = { index: number; rect: DOMRect; shift: number; keyboard: boolean };
 
 const COLS = 8;
 const ROWS = 5; // 40 cells for 39 photos: the last cell repeats the first
@@ -45,7 +46,7 @@ function centre(i: number, cell: number) {
 // - Pan by dragging (mouse or touch, with a flick to throw), the wheel or
 //   trackpad (both axes), or the arrow keys. Esc or "close" shuts it.
 // - Opening: the clicked photo grows from its carousel frame into the
-//   middle of the screen (its parallax zoom easing out on the way), and the
+//   middle of the screen, uncropping to its full width on the way, and the
 //   rest fade up around it, nearest first. Closing is a quick fade.
 // - The page behind stops scrolling while it's open (ScrollSmoother paused).
 // - The real cursor (a grab hand) shows here: the particle filter's dot is
@@ -57,7 +58,6 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
   const closeRef = useRef<HTMLButtonElement>(null);
   const tiles = useRef<(HTMLDivElement | null)[]>([]);
   const boxes = useRef<(HTMLDivElement | null)[]>([]);
-  const imgs = useRef<(HTMLDivElement | null)[]>([]);
   const closing = useRef(false);
   const [size, setSize] = useState(() => ({ vw: window.innerWidth, vh: window.innerHeight }));
   const { cell } = measure(size.vw, size.vh);
@@ -129,11 +129,23 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
       // The clicked photo: from its frame's rect to the middle of the screen.
       const i = start.index;
       const b = box(i, cell);
-      const s = start.rect.width / b.w;
-      const dx = start.rect.left + start.rect.width / 2 - size.vw / 2;
-      const dy = start.rect.top + start.rect.height / 2 - size.vh / 2;
+      // The frame shows the photo's full height, so heights set the scale.
+      // The photo's centre sat `shift` px off the frame's; the box starts
+      // there, clipped to the frame's width, and the clip opens out.
+      const r = start.rect;
+      const s = r.height / b.h;
+      const dx = r.left + r.width / 2 + start.shift - size.vw / 2;
+      const dy = r.top + r.height / 2 - size.vh / 2;
+      const fw = r.width / s; // frame width in the box's own px
+      const left = b.w / 2 - start.shift / s - fw / 2;
+      const right = b.w / 2 + start.shift / s - fw / 2;
+      const radius = 12; // rounded-xl
       gsap.from(boxes.current[i], { x: dx, y: dy, scale: s, duration: 0.65, ease: "power3.out" });
-      gsap.from(imgs.current[i], { x: start.shift / s, scale: start.zoom, duration: 0.65, ease: "power3.out" });
+      gsap.fromTo(
+        boxes.current[i],
+        { clipPath: `inset(0px ${right}px 0px ${left}px round ${radius / s}px)` },
+        { clipPath: `inset(0px 0px 0px 0px round ${radius}px)`, duration: 0.65, ease: "power3.out", clearProps: "clipPath" }
+      );
 
       // The rest: fade up around it, nearest first.
       const others: HTMLDivElement[] = [];
@@ -169,8 +181,11 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
     const root = rootRef.current!;
     const smoother = ScrollSmoother.get();
     smoother?.paused(true);
-    const before = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus({ preventScroll: true });
+    const before = start.keyboard ? (document.activeElement as HTMLElement | null) : null;
+    // From the keyboard, focus moves in. From a pointer the dialog itself
+    // takes it (no ring), and Tab still lands on "close".
+    if (start.keyboard) closeRef.current?.focus({ preventScroll: true });
+    else root.focus({ preventScroll: true });
 
     const p = pan.current!;
     let dragging = false;
@@ -302,10 +317,11 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
       role="dialog"
       aria-modal="true"
       aria-label="all photos"
+      tabIndex={-1}
       // Clicks in here shouldn't reach the particle filter's
       // click-to-scatter (a window listener).
       onClick={(e) => e.stopPropagation()}
-      className="v2-pan fixed inset-0 z-50 touch-none overflow-hidden overscroll-none select-none"
+      className="v2-pan fixed inset-0 z-50 touch-none overflow-hidden overscroll-none outline-none select-none"
     >
       <div ref={bgRef} className="absolute inset-0 bg-bg" />
       {Array.from({ length: COLS * ROWS }, (_, i) => {
@@ -326,14 +342,7 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
               }}
               className="relative h-full w-full overflow-hidden rounded-xl bg-fg/5"
             >
-              <div
-                ref={(el) => {
-                  imgs.current[i] = el;
-                }}
-                className="absolute inset-0"
-              >
-                <Image src={p.src} alt="" fill sizes={PHOTO_SIZES} draggable={false} className="object-cover" />
-              </div>
+              <Image src={p.src} alt="" fill sizes={PHOTO_SIZES} draggable={false} className="object-cover" />
             </div>
           </div>
         );
