@@ -346,13 +346,11 @@ export default function ParticleFilter() {
         if (searching) mcl.diffuse(SEARCH_RATE * Math.sqrt(dt), vw, vh);
         lastX = mouseX;
         lastY = mouseY;
-        // Awesome mode scales the noise the filter isn't told about.
-        const drift = cfg.drift, sensor = cfg.sensorNoise;
-        odoBiasX = ou(odoBiasX, ODO_BIAS * drift, ODO_BIAS_TAU, dt);
-        odoBiasY = ou(odoBiasY, ODO_BIAS * drift, ODO_BIAS_TAU, dt);
+        odoBiasX = ou(odoBiasX, ODO_BIAS, ODO_BIAS_TAU, dt);
+        odoBiasY = ou(odoBiasY, ODO_BIAS, ODO_BIAS_TAU, dt);
         mcl.predict(
-          dx * (1 + gauss() * ODO_SCALE_NOISE * drift) + gauss() * ODO_NOISE * drift + odoBiasX * dt,
-          dy * (1 + gauss() * ODO_SCALE_NOISE * drift) + gauss() * ODO_NOISE * drift + odoBiasY * dt,
+          dx * (1 + gauss() * ODO_SCALE_NOISE) + gauss() * ODO_NOISE + odoBiasX * dt,
+          dy * (1 + gauss() * ODO_SCALE_NOISE) + gauss() * ODO_NOISE + odoBiasY * dt,
           dt,
           vw,
           vh
@@ -362,12 +360,12 @@ export default function ParticleFilter() {
         // capped at the sensor's range (a reading at the cap is "no return").
         const reach = mcl.maxRange;
         for (let b = 0; b < beams.n; b++) {
-          rangeBias[b] = ou(rangeBias[b], RANGE_BIAS * sensor, RANGE_BIAS_TAU, dt);
+          rangeBias[b] = ou(rangeBias[b], RANGE_BIAS, RANGE_BIAS_TAU, dt);
           const t = world.raycast(mouseX, mouseY, beams.cos[b], beams.sin[b]);
           ranges[b] =
             t >= reach
               ? reach
-              : Math.min(reach, Math.max(0, t + rangeBias[b] + gauss() * (RANGE_NOISE + RANGE_NOISE_PER_PX * t) * sensor));
+              : Math.min(reach, Math.max(0, t + rangeBias[b] + gauss() * (RANGE_NOISE + RANGE_NOISE_PER_PX * t)));
         }
         readCount = beams.n;
         mcl.correct(world, ranges);
@@ -427,7 +425,6 @@ export default function ParticleFilter() {
       cfg = mclSettings.effective();
       setBeams(cfg.rays);
       mcl.maxRange = cfg.range >= RANGE_MAX ? Infinity : cfg.range;
-      mcl.temper = cfg.trust;
       setParticles(cfg.particles !== DEFAULTS.particles ? cfg.particles : TIERS[tier]);
       settled = false;
     };

@@ -4,13 +4,12 @@
 // page, the filter in the layout), and the filter reads it in a rAF loop, not
 // in render. Not persisted: a reload is back to normal.
 
-export type Knob = "rays" | "range" | "particles" | "sensorNoise" | "drift" | "trust";
+export type Knob = "rays" | "range" | "particles";
 
 export type Values = Record<Knob, number> & { debug: boolean };
 
 // The range slider's top stop means "unlimited" (as far as any screen goes).
 export const RANGE_MAX = 1400;
-const TRUST = 0.03;
 
 export const KNOBS: {
   key: Knob;
@@ -32,17 +31,6 @@ export const KNOBS: {
     format: (v) => (v >= RANGE_MAX ? "∞" : `${v}px`),
   },
   { key: "particles", label: "particles", min: 50, max: 3000, step: 50, def: 1500, format: (v) => `${v}` },
-  { key: "sensorNoise", label: "sensor noise", min: 0, max: 5, step: 0.1, def: 1, format: (v) => `${v.toFixed(1)}×` },
-  { key: "drift", label: "odometry drift", min: 0, max: 5, step: 0.1, def: 1, format: (v) => `${v.toFixed(1)}×` },
-  {
-    key: "trust",
-    label: "sensor trust",
-    min: 0.005,
-    max: 0.3,
-    step: 0.005,
-    def: TRUST,
-    format: (v) => `${(v / TRUST).toFixed(1)}×`,
-  },
 ];
 
 export const DEFAULTS = Object.fromEntries([...KNOBS.map((k) => [k.key, k.def]), ["debug", false]]) as Values;

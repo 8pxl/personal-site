@@ -5,51 +5,46 @@ import { KNOBS, mclSettings } from "./particle-filter/settings";
 
 const useMcl = () => useSyncExternalStore(mclSettings.subscribe, mclSettings.get, mclSettings.get);
 
-// A toggle and its label. `inline`: toggle first, sitting in a line of text;
-// otherwise a full-width row, label left, toggle right.
-function Switch({
-  on,
-  onChange,
-  children,
-  inline = false,
-}: {
-  on: boolean;
-  onChange: (on: boolean) => void;
-  children: React.ReactNode;
-  inline?: boolean;
-}) {
+// The pill of a switch (the button around it draws focus and hover).
+function Pill({ on }: { on: boolean }) {
+  return (
+    <span
+      className={`relative h-4 w-7 shrink-0 rounded-full transition-colors duration-200 ease-[ease] group-focus-visible/switch:outline-2 group-focus-visible/switch:outline-offset-2 group-focus-visible/switch:outline-fg ${
+        on ? "bg-fg" : "bg-fg/20 group-hover/switch:bg-fg/30"
+      }`}
+    >
+      <span
+        className={`absolute top-0.5 left-0.5 size-3 rounded-full bg-bg transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+          on ? "translate-x-3" : ""
+        }`}
+      />
+    </span>
+  );
+}
+
+// A full-width switch row: label left, pill right.
+function Switch({ on, onChange, children }: { on: boolean; onChange: (on: boolean) => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       onClick={() => onChange(!on)}
-      className={`group/switch items-center gap-2 outline-none ${
-        inline ? "inline-flex flex-row-reverse align-middle" : "flex w-full justify-between"
-      }`}
+      className="group/switch flex w-full items-center justify-between gap-2 outline-none"
     >
       {children}
-      <span
-        className={`relative h-4 w-7 shrink-0 rounded-full transition-colors duration-200 ease-[ease] group-focus-visible/switch:outline-2 group-focus-visible/switch:outline-offset-2 group-focus-visible/switch:outline-fg ${
-          on ? "bg-fg" : "bg-fg/20 group-hover/switch:bg-fg/30"
-        }`}
-      >
-        <span
-          className={`absolute top-0.5 left-0.5 size-3 rounded-full bg-bg transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-            on ? "translate-x-3" : ""
-          }`}
-        />
-      </span>
+      <Pill on={on} />
     </button>
   );
 }
 
 // "awesome mode": a switch on the line beside "where is my cursor?"
 // (AwesomeSwitch) and knobs on the particle filter (settings.ts) inside that
-// tooltip (AwesomeKnobs): how many rays, how far they reach, particle count,
-// how noisy the sensors and odometry really are, and how much the filter
-// trusts each reading. Plus a debug view (debug.ts) and live numbers
-// (written in by ParticleFilter).
+// tooltip (AwesomeKnobs): how many rays, how far they reach, and the
+// particle count. Plus a debug view (debug.ts) and live numbers (written in
+// by ParticleFilter).
+// The pill turns awesome mode on and off; the words "awesome mode" open and
+// close the knobs (turning it on first if it's off).
 // While it's on, the tooltip holds the knobs instead of its explanation
 // (data-awesome="on", v2.css). Turning it on also pins the tooltip open
 // (data-pinned); Escape, "close" or a click elsewhere unpins it without
@@ -59,13 +54,28 @@ function Switch({
 // Over the knobs the real cursor shows instead of the estimate's dot (v2.css,
 // ParticleFilter): sliders want a pointer that's where it says it is.
 export function AwesomeSwitch() {
-  const { on } = useMcl();
+  const { on, open } = useMcl();
 
   return (
-    <span data-awesome-switch="">
-      <Switch on={on} onChange={mclSettings.setOn} inline>
+    <span data-awesome-switch="" className="inline-flex items-center gap-2 align-middle">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label="awesome mode"
+        onClick={() => mclSettings.setOn(!on)}
+        className="group/switch inline-flex outline-none"
+      >
+        <Pill on={on} />
+      </button>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => (on ? mclSettings.setOpen(!open) : mclSettings.setOn(true))}
+        className="underline decoration-fg/40 decoration-dotted underline-offset-4 outline-none transition-colors hover:decoration-fg focus-visible:decoration-fg"
+      >
         awesome mode
-      </Switch>
+      </button>
     </span>
   );
 }
