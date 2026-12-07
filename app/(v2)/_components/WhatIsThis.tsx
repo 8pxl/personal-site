@@ -21,12 +21,9 @@ export default function WhatIsThis() {
         data-cloud-cover=""
         className="pointer-events-none invisible absolute top-full left-0 z-30 mt-3 w-80 origin-top-left scale-[0.97] rounded-2xl border border-fg/10 bg-surface p-2 text-left opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.16)] transition-[opacity,scale,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-focus-within:visible group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-150 motion-reduce:scale-100"
       >
-        <span className="flex items-center justify-between gap-3 px-2 pt-2 text-[15px]">
-          <span className="font-medium">monte carlo localization</span>
-          <span className="text-fg/45">particle filter</span>
-        </span>
+        <span className="block px-2 pt-2 text-[15px] font-medium">mysterious cursor trail</span>
         <span className="block px-2 pt-1.5 pb-2 text-sm leading-relaxed text-fg/60">
-          your cursor&apos;s position is estimated with monte carlo localization. each particle represents a guess
+          your cursor&apos;s position being estimated with monte carlo localization. each particle represents a guess
           at the possible location of the mouse, watch the guesses converge as you move the mouse around! click to
           re-scatter particles
         </span>
