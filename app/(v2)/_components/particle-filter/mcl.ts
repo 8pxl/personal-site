@@ -106,8 +106,11 @@ const ERR_TAU = 0.8; // s: how long an error velocity persists
 // the cloud locks on in ~1.5s and rests ~30px wide (rms); lower is slower and
 // wider.
 const TEMPER = 0.03;
-// Resample only when the effective sample size drops below this share of N.
-const RESAMPLE_AT = 0.5;
+// Resampled every step, not only when the effective sample size drops below
+// N/2: every dot is drawn alike, so particles drifting off while their weight
+// fades would visibly widen the cloud until a delayed resample snapped it
+// back (a sawtooth at steady speeds). Resampling each step keeps the drawn
+// cloud equal to the belief.
 // Roughening after resampling (Gordon, Salmond & Smith 1993): jitter each
 // state dimension by K * spread * N^(-1/d), d = 4 (x, y, vx, vy). Spread is
 // the standard deviation rather than the paper's max - min, so a few stray
@@ -173,9 +176,8 @@ export class Mcl {
     }
   }
 
-  // Measurement update. `ranges[b]` is beam b's reading, valid where
-  // `valid[b]` is 1. Weights carry over between calls; the cloud is resampled
-  // only once they've degenerated.
+  // Measurement update, then resample. `ranges[b]` is beam b's reading, valid
+  // where `valid[b]` is 1.
   correct(world: World, ranges: Float32Array, valid: Uint8Array) {
     const { x, y, w, lw, n } = this;
     let beams = 0;
@@ -197,13 +199,12 @@ export class Mcl {
     let sum = 0;
     for (let i = 0; i < n; i++) sum += w[i] *= Math.exp((lw[i] - maxL) * TEMPER);
 
-    // Estimate: weighted mean and covariance; effective sample size.
-    let mx = 0, my = 0, sumSq = 0;
+    // Estimate: weighted mean and covariance.
+    let mx = 0, my = 0;
     for (let i = 0; i < n; i++) {
       w[i] /= sum;
       mx += w[i] * x[i];
       my += w[i] * y[i];
-      sumSq += w[i] * w[i];
     }
     let sxx = 0, syy = 0, sxy = 0;
     for (let i = 0; i < n; i++) {
@@ -218,7 +219,7 @@ export class Mcl {
     this.cov.yy = syy;
     this.cov.xy = sxy;
 
-    if (1 / sumSq < n * RESAMPLE_AT) this.resample(world);
+    this.resample(world);
   }
 
   // Low-variance (systematic) resampling, O(n), then roughening.
