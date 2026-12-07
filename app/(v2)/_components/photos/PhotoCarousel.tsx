@@ -334,7 +334,7 @@ export default function PhotoCarousel() {
               className="absolute inset-y-0"
               style={{ left: `${(-PARALLAX / 2) * 100}%`, width: `${(1 + PARALLAX) * 100}%` }}
             >
-              <Image src={p.src} alt="" fill sizes={PHOTO_SIZES} draggable={false} className="object-cover" />
+              <Image src={p.src} alt="" fill sizes={PHOTO_SIZES} draggable={false} className="v2-carousel-img object-cover" />
             </div>
           </button>
         ))}
