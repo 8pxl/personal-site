@@ -88,6 +88,19 @@ export default function Home() {
             >
               georgia tech
             </PreviewLink>
+            , spending next summer with{" "}
+            <PreviewLink
+              href="https://www.anduril.com"
+              icon="/links/anduril-icon.png"
+              iconScale={0.95}
+              preview="/links/anduril-logo.png"
+              previewSize={[743, 413]}
+              name="Anduril"
+              domain="anduril.com"
+              description="defense technology, headquartered in costa mesa"
+            >
+              anduril
+            </PreviewLink>
             , previously working at{" "}
             <PreviewLink
               href="https://www.respan.ai"
@@ -102,20 +115,7 @@ export default function Home() {
             >
               respan
             </PreviewLink>{" "}
-            (yc w24). spending next summer with{" "}
-            <PreviewLink
-              href="https://www.anduril.com"
-              icon="/links/anduril-icon.png"
-              iconScale={0.95}
-              preview="/links/anduril-logo.png"
-              previewSize={[743, 413]}
-              name="Anduril"
-              domain="anduril.com"
-              description="defense technology, headquartered in costa mesa"
-            >
-              anduril
-            </PreviewLink>
-            .
+            (yc w24).
           </p>
           <p data-reveal style={reveal(3)}>
             and even more previously competing in{" "}
