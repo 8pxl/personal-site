@@ -47,7 +47,9 @@ export default function Work() {
         const tiles = gsap.utils.toArray<HTMLElement>("[data-tile]");
         const tl = gsap.timeline({
           scrollTrigger: {
-            trigger: "#work",
+            // The element, not "#work": selector text here is scoped to the
+            // grid (useGSAP scope), where the heading isn't.
+            trigger: document.getElementById("work"),
             start,
             end: `+=${distance + (tiles.length - 1) * STAGGER}`,
             scrub: true,
