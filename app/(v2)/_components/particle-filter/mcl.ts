@@ -19,8 +19,11 @@ const BEAM_ANGLES = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
 export const BEAMS = BEAM_ANGLES.length;
 export const MAX_RANGE = 1400; // px; longer readings count as "no return"
 
-export const BEAM_COS = new Float32Array(BEAM_ANGLES.map(Math.cos));
-export const BEAM_SIN = new Float32Array(BEAM_ANGLES.map(Math.sin));
+// Snapped so cos(PI / 2) is exactly 0, not 6e-17: axis-aligned beams then
+// take the fast path in World.raycast.
+const snap = (v: number) => (Math.abs(v) < 1e-9 ? 0 : Math.abs(Math.abs(v) - 1) < 1e-9 ? Math.sign(v) : v);
+export const BEAM_COS = new Float32Array(BEAM_ANGLES.map((a) => snap(Math.cos(a))));
+export const BEAM_SIN = new Float32Array(BEAM_ANGLES.map((a) => snap(Math.sin(a))));
 
 // ---- random numbers ----------------------------------------------------------
 // xorshift32 plus a precomputed table of standard normals: a few ns per draw.
@@ -51,27 +54,70 @@ export class World {
   width = 0;
   height = 0;
   rects: Rect[] = [];
+  // The same boxes as flat arrays: the ray casts below are the hottest loop
+  // in the filter (particles x beams x boxes per frame).
+  private count = 0;
+  private left = new Float32Array(0);
+  private top = new Float32Array(0);
+  private right = new Float32Array(0);
+  private bottom = new Float32Array(0);
 
   build(width: number, height: number, rects: Rect[]) {
     this.width = width;
     this.height = height;
     this.rects = rects;
+    const n = (this.count = rects.length);
+    if (this.left.length < n) {
+      this.left = new Float32Array(n);
+      this.top = new Float32Array(n);
+      this.right = new Float32Array(n);
+      this.bottom = new Float32Array(n);
+    }
+    for (let i = 0; i < n; i++) {
+      this.left[i] = rects[i].left;
+      this.top[i] = rects[i].top;
+      this.right[i] = rects[i].right;
+      this.bottom[i] = rects[i].bottom;
+    }
   }
 
   // Distance from (x, y) along (c, s) to the first text box or screen edge.
   raycast(x: number, y: number, c: number, s: number) {
+    // Axis-aligned beams (the default four): no divisions, one comparison
+    // chain per box. Starting inside a box (cursor over text) sees out of it.
+    const { count, left, top, right, bottom } = this;
+    if (s === 0 && c === 1) {
+      let t = this.width - x;
+      for (let i = 0; i < count; i++) if (y >= top[i] && y <= bottom[i] && left[i] > x && left[i] - x < t) t = left[i] - x;
+      return t;
+    }
+    if (s === 0 && c === -1) {
+      let t = x;
+      for (let i = 0; i < count; i++) if (y >= top[i] && y <= bottom[i] && right[i] < x && x - right[i] < t) t = x - right[i];
+      return t;
+    }
+    if (c === 0 && s === 1) {
+      let t = this.height - y;
+      for (let i = 0; i < count; i++) if (x >= left[i] && x <= right[i] && top[i] > y && top[i] - y < t) t = top[i] - y;
+      return t;
+    }
+    if (c === 0 && s === -1) {
+      let t = y;
+      for (let i = 0; i < count; i++) if (x >= left[i] && x <= right[i] && bottom[i] < y && y - bottom[i] < t) t = y - bottom[i];
+      return t;
+    }
+    // Any other angle: slab test.
     let t = Infinity;
     if (c > 0) t = (this.width - x) / c;
     else if (c < 0) t = -x / c;
     if (s > 0) t = Math.min(t, (this.height - y) / s);
     else if (s < 0) t = Math.min(t, -y / s);
     const ic = 1 / c, is = 1 / s;
-    for (const r of this.rects) {
-      const tx1 = (r.left - x) * ic, tx2 = (r.right - x) * ic;
-      const ty1 = (r.top - y) * is, ty2 = (r.bottom - y) * is;
+    for (let i = 0; i < count; i++) {
+      const tx1 = (left[i] - x) * ic, tx2 = (right[i] - x) * ic;
+      const ty1 = (top[i] - y) * is, ty2 = (bottom[i] - y) * is;
       const near = Math.max(Math.min(tx1, tx2), Math.min(ty1, ty2));
       const far = Math.min(Math.max(tx1, tx2), Math.max(ty1, ty2));
-      // near > 0: starting inside a box (cursor over text) sees out of it.
       if (far >= near && near > 0 && near < t) t = near;
     }
     return t;
@@ -80,15 +126,23 @@ export class World {
 
 // Probability of a reading given the expected range: Gaussian around it,
 // widening with distance, over a small floor so one bad reading (sensor bias,
-// a beam grazing a corner) can't zero a good particle.
+// a beam grazing a corner) can't zero a good particle. Tabulated over the
+// normalised error, so scoring costs no exp/log.
 const SIGMA_HIT = 8; // px
 const SIGMA_HIT_PER_PX = 0.02;
 const Z_HIT = 0.95;
 const Z_RAND = 0.05;
+const LL_RES = 64; // table steps per sigma
+const LL_MAX = 6; // sigmas; beyond this it's the floor
+const LL_TABLE = new Float32Array(LL_RES * LL_MAX + 1);
+for (let i = 0; i < LL_TABLE.length; i++) {
+  const e = i / LL_RES;
+  LL_TABLE[i] = Math.log(Z_HIT * Math.exp(-0.5 * e * e) + Z_RAND);
+}
+const LL_FLOOR = Math.log(Z_RAND);
 const logLikelihood = (reading: number, expected: number) => {
-  const sigma = SIGMA_HIT + SIGMA_HIT_PER_PX * expected;
-  const e = (reading - expected) / sigma;
-  return Math.log(Z_HIT * Math.exp(-0.5 * e * e) + Z_RAND);
+  const e = Math.abs(reading - expected) / (SIGMA_HIT + SIGMA_HIT_PER_PX * expected);
+  return e < LL_MAX ? LL_TABLE[(e * LL_RES + 0.5) | 0] : LL_FLOOR;
 };
 
 // ---- the filter -----------------------------------------------------------------
