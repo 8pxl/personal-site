@@ -172,6 +172,9 @@ export default function ParticleFilter() {
     // dots into place, then does nothing.
     const tick = (_time: number, deltaMs: number) => {
       if (!active) return;
+      // Nothing on screen until the cursor first moves: then the particles
+      // appear spread across the page and start converging.
+      if (!everPresent) return;
       const dt = Math.min(deltaMs / 1000, 0.05);
 
       const scroll = ScrollSmoother.get()?.scrollTop() ?? window.scrollY;
