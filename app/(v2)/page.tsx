@@ -1,17 +1,11 @@
 import Link from "next/link";
 import { Peralta } from "next/font/google";
 import PreviewLink from "./_components/PreviewLink";
-import VideoTile from "./_components/VideoTile";
+import WorkLab from "./_components/work/WorkLab";
 import Socials from "./_components/Socials";
 import PhotoStack from "./_components/PhotoStack";
 import WhatIsThis from "./_components/WhatIsThis";
 
-const VIDEOS = [
-  { src: "/assets/r1.mp4", label: "VEX robot" },
-  { src: "/assets/mars.mp4", label: "mars" },
-  { src: "/assets/keejlib.mp4", label: "keejLib" },
-  { src: "/assets/artofbouldering.mp4", label: "Bouldering" },
-];
 
 // Display face for the name. Self-hosted by next/font at build time.
 const peralta = Peralta({ weight: "400", subsets: ["latin"] });
@@ -73,13 +67,9 @@ export default function Home() {
       <section aria-labelledby="work" className="mt-32 pb-32">
         <h2 id="work" className="text-lg font-medium">work</h2>
         <hr className="mt-3 mb-8 border-fg/15" />
-        <div className="flex flex-col gap-6">
-        {/* Not part of the load reveal: fading a layer with a video that's
-            starting to decode made the entrance stutter. */}
-        {VIDEOS.map((v) => (
-          <VideoTile key={v.src} src={v.src} label={v.label} />
-        ))}
-        </div>
+        {/* Prototype: caption layouts behind a picker. Videos stay out of
+            the load reveal (fading a layer with a decoding video stutters). */}
+        <WorkLab />
       </section>
     </div>
   );
