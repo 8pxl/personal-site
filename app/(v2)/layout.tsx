@@ -1,7 +1,12 @@
+import "./v2.css";
 import ScrollWrapper from "@/components/scrollWrapper";
 
 // v2: a blank slate on the shared plumbing (page transitions from the root
 // layout, smooth scrolling and scroll restoration from ScrollWrapper).
 export default function V2Layout({ children }: { children: React.ReactNode }) {
-  return <ScrollWrapper moving={<>{children}</>} />;
+  return (
+    <div className="v2">
+      <ScrollWrapper moving={<>{children}</>} />
+    </div>
+  );
 }

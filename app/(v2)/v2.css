@@ -1,0 +1,8 @@
+/* On html/body (not just the page) so overscroll and any area past the
+   content show the v2 background too. Scoped with :has() so it only applies
+   while a v2 page is mounted. */
+html:has(.v2),
+html:has(.v2) body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+}

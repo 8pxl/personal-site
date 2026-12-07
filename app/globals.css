@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* v2 palette: bg-bg, text-fg, text-accent, etc. v1 uses none of these names.
+   static: always emit the variables, since v2.css reads them directly. */
+@theme static {
+  --color-accent: #502DFF;
+  --color-bg: #FEF1DF;
+  --color-fg: #1B1917;
+}
+
 /* rehype-pretty-code / shiki token coloring (project write-ups in content/) */
 [data-rehype-pretty-code-figure] pre {
   tab-size: 2;
