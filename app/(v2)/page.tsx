@@ -21,6 +21,7 @@ export default function Home() {
             <PreviewLink
               href="https://www.gatech.edu"
               icon="/links/gatech-icon.png"
+              iconScale={0.92}
               preview="/links/gatech-preview.jpg"
               previewAlt="Georgia Tech"
             >
@@ -31,6 +32,7 @@ export default function Home() {
               href="https://www.respan.ai"
               icon="/links/respan-icon.svg"
               iconBg="#1A1A1F"
+              iconScale={0.62}
               preview="/links/respan-preview.jpg"
               previewAlt="Respan: route, monitor, and evaluate every agent run"
             >
