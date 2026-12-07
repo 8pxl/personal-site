@@ -11,9 +11,17 @@ const inter = Inter({ subsets: ["latin"], axes: ["opsz"] });
 // layout, smooth scrolling and scroll restoration from ScrollWrapper).
 // `modal`: the @modal slot, where /photos opens over the current page when
 // it's navigated to from inside the site (see @modal/(.)photos).
+// Runs while the HTML is still parsing, before the page is first drawn: a
+// reload (Cmd+Shift+R especially) always starts at the top. Left on, the
+// browser restores a scroll position for the first frames and then
+// ScrollSmoother settles on its own, so the whole page visibly jumped ~20px.
+// In-app back/forward keeps its own saved positions (ScrollWrapper).
+const SCROLL_TOP = `history.scrollRestoration="manual";scrollTo(0,0);`;
+
 export default function V2Layout({ children, modal }: { children: React.ReactNode; modal: React.ReactNode }) {
   return (
     <div className={`v2 ${inter.className}`}>
+      <script dangerouslySetInnerHTML={{ __html: SCROLL_TOP }} />
       <ScrollWrapper moving={<>{children}</>} />
       <ParticleFilter />
       {modal}
