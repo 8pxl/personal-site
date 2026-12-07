@@ -85,7 +85,13 @@ export default function ParticleFilter() {
     // Needs a mouse; touch has no hovering pointer to track.
     if (!canvas || !ctx || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
 
-    const fg = getComputedStyle(canvas).getPropertyValue("--color-fg").trim() || "#1B1917";
+    let fg = getComputedStyle(canvas).getPropertyValue("--color-fg").trim() || "#1B1917";
+    // Themes (prototype) can change the text colour; follow it.
+    const onTheme = () => {
+      fg = getComputedStyle(canvas).getPropertyValue("--color-fg").trim() || fg;
+      settled = false;
+    };
+    window.addEventListener("v2-theme", onTheme);
     const root = document.getElementById("smooth-content");
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -325,6 +331,7 @@ export default function ParticleFilter() {
 
     return () => {
       gsap.ticker.remove(tick);
+      window.removeEventListener("v2-theme", onTheme);
       ro.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);

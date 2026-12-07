@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Peralta } from "next/font/google";
 import PreviewLink from "./_components/PreviewLink";
 import WorkLab from "./_components/work/WorkLab";
+import ChromeLab from "./_components/chrome/ChromeLab";
 import Socials from "./_components/Socials";
 import PhotoStack from "./_components/PhotoStack";
 import WhatIsThis from "./_components/WhatIsThis";
@@ -18,8 +19,8 @@ export default function Home() {
     <div className="min-h-screen px-6 sm:px-[15vw] lg:px-[27vw]">
       <Link href="/v1" className="absolute top-4 left-6 text-accent underline">v1</Link>
       <header className="pt-32">
-        <div data-reveal style={reveal(0)} className="flex items-center justify-between gap-6">
-          <h1 className={`${peralta.className} w-fit text-3xl`}>keijay</h1>
+        <div data-reveal style={reveal(0)} className="v2-nameplate flex items-center justify-between gap-6">
+          <h1 className={`${peralta.className} v2-name w-fit text-3xl`}>keijay</h1>
           <Socials />
         </div>
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">
@@ -66,11 +67,13 @@ export default function Home() {
       <PhotoStack />
       <section aria-labelledby="work" className="mt-32 pb-32">
         <h2 id="work" className="text-lg font-medium">work</h2>
-        <hr className="mt-3 mb-8 border-fg/15" />
+        <hr className="v2-divider mt-3 mb-8 border-fg/15" />
         {/* Prototype: caption layouts behind a picker. Videos stay out of
             the load reveal (fading a layer with a decoding video stutters). */}
         <WorkLab />
       </section>
+      {/* Prototype: chrome themes for the whole page (picker at the top). */}
+      <ChromeLab />
     </div>
   );
 }

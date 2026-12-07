@@ -54,7 +54,7 @@ export default function VideoTile({ src, label }: { src: string; label: string }
       loop
       playsInline
       preload="none"
-      className="aspect-video w-full rounded-xl bg-fg/5 object-cover"
+      className="v2-media aspect-video w-full rounded-xl bg-fg/5 object-cover"
     />
   );
 }

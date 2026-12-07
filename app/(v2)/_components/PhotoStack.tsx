@@ -244,7 +244,7 @@ export default function PhotoStack() {
           <div
             key={p.src}
             ref={(el) => { cardRefs.current[i] = el; }}
-            className="absolute inset-0 bg-white p-2 pb-2.5 opacity-0 shadow-[0_1px_2px_rgba(27,25,23,0.12),0_10px_28px_rgba(27,25,23,0.16)] will-change-transform"
+            className="v2-print absolute inset-0 bg-white p-2 pb-2.5 opacity-0 shadow-[0_1px_2px_rgba(27,25,23,0.12),0_10px_28px_rgba(27,25,23,0.16)] will-change-transform"
           >
             <div className="relative h-full overflow-hidden">
               <Image
