@@ -41,13 +41,13 @@ html:has(.v2) {
 
 /* Page-load entrance: each [data-reveal] block (all text) fades in out of a
    slight blur while sliding up a little, top to bottom (--i is its order),
-   with a strong ease-out. Pure CSS, so it plays the moment the HTML arrives,
+   with a strong ease-out, starting 100ms after load. The fade runs 300ms
+   longer than the slide and blur. Pure CSS, so it plays the moment the HTML arrives,
    before (and independent of) any JavaScript: on a slow network the text
    shows straight away. The blur repaints while it runs, but it's a few short
    blocks of text for under a second. */
 @keyframes reveal {
   from {
-    opacity: 0;
     translate: 0 14px;
     filter: blur(6px);
   }
@@ -63,13 +63,16 @@ html:has(.v2) {
    which keeps the block its own stacking context and traps its pop-ups
    (tooltips, link previews) under anything later on the page. */
 [data-reveal] {
-  animation: reveal 700ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
-  animation-delay: calc(var(--i, 0) * 80ms);
+  animation:
+    reveal 700ms cubic-bezier(0.23, 1, 0.32, 1) backwards,
+    reveal-fade 1000ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  animation-delay: calc(100ms + var(--i, 0) * 80ms);
 }
 
 @media (prefers-reduced-motion: reduce) {
   [data-reveal] {
     animation-name: reveal-fade;
+    animation-duration: 1000ms;
   }
 }
 

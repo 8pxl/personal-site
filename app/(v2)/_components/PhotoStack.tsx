@@ -121,14 +121,14 @@ export default function PhotoStack() {
       cards[card]!.style.zIndex = String(slot);
       gsap.set(cards[card], pose(slot));
     });
-    // After the text above has started revealing (it staggers in over
-    // ~0.25s), keeping the page's top-to-bottom order.
-    const deal = gsap.timeline({ delay: 0.2 });
+    // After the text above has started revealing (from 0.1s, staggering in
+    // over ~0.25s), keeping the page's top-to-bottom order.
+    const deal = gsap.timeline({ delay: 0.3 });
     order.current.forEach((card, slot) => {
       const el = cards[card]!;
       const at = slot * 0.14;
       if (reduce) {
-        deal.to(el, { opacity: 1, duration: 0.3, ease: "power1.out" }, at);
+        deal.to(el, { opacity: 1, duration: 0.6, ease: "power1.out" }, at);
         return;
       }
       const side = slot % 2 === 0 ? -1 : 1;
@@ -140,7 +140,7 @@ export default function PhotoStack() {
           { ...rest, duration: 0.55, ease: "back.out(1.2)" },
           at
         )
-        .fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "none" }, at);
+        .fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "none" }, at);
     });
 
     // ---- dragging the top print ----
