@@ -134,8 +134,9 @@ export default function Home() {
             , breaking the world record in back-to-back
             seasons, ranking #1 globally.
           </p>
-          {/* Only where the filter runs: a mouse that can hover. */}
-          <p data-reveal style={reveal(4)} className="hidden [@media(hover:hover)_and_(pointer:fine)]:block">
+          {/* Only where the filter runs (a mouse that can hover), and not
+              at phone widths. */}
+          <p data-reveal style={reveal(4)} className="hidden sm:[@media(hover:hover)_and_(pointer:fine)]:block">
             <WhatIsThis />
             <span className="ml-5">
               <AwesomeMode />

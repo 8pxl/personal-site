@@ -144,7 +144,9 @@ export default function KidnapWord({ children }: { children: React.ReactNode }) 
       ref={ref}
       onPointerEnter={(e) => e.pointerType === "mouse" && enter.current()}
       onPointerLeave={(e) => e.pointerType === "mouse" && leave.current()}
-      className="inline-block underline decoration-fg/40 decoration-dotted underline-offset-4"
+      // Underlined (hoverable) only with a mouse and not at phone widths,
+      // like the cursor controls under the intro.
+      className="inline-block decoration-fg/40 decoration-dotted underline-offset-4 sm:[@media(hover:hover)_and_(pointer:fine)]:underline"
     >
       {children}
     </span>
