@@ -41,14 +41,11 @@ const GLIDE_TAU = 0.12; // s
 // growing with sqrt(time)) until a particle explains every reading this well.
 const SEARCH_RATE = 200; // px / sqrt(s)
 const FOUND_FIT = 0.5;
-// Kidnap zones ([data-kidnap], the word "unreliable"): entering one throws
-// the whole cloud, still tight and confident, to a wrong spot at least
-// KIDNAP_MIN_DIST (of the smaller screen side) away. It sits there, sure of
-// itself, for KIDNAP_HOLD, then gives up and starts over from a uniform
-// spread, like a robot that notices nothing matches any more. Once per
-// entry: the zone re-arms when the cursor leaves it.
-const KIDNAP_MIN_DIST = 0.4;
-const KIDNAP_HOLD = 700; // ms
+// Kidnap zones ([data-kidnap], the word "unreliable"): resting on one for
+// KIDNAP_DWELL (so passing over doesn't set it off) throws the filter back
+// to a uniform spread, shown at once. Once per entry: the zone re-arms when
+// the cursor leaves it. The word's wind-up (grow and shake) is in v2.css.
+const KIDNAP_DWELL = 200; // ms
 
 // One step of an Ornstein-Uhlenbeck process: a value that wanders randomly
 // but is pulled back toward zero, with spread `sigma` and memory `tau`.
@@ -195,23 +192,7 @@ export default function ParticleFilter() {
     let moved = false; // pointer moved since the last filter step
     let lastActivity = 0; // for renderers that keep fading after settling
     let overKidnap = false; // cursor over a kidnap zone (it fires on entry)
-    let rescatterAt = 0; // when a kidnapped cloud gives up (0: not kidnapped)
-
-    // Throws the cloud to a random spot far from where it is now.
-    const kidnap = () => {
-      const minDist = KIDNAP_MIN_DIST * Math.min(vw, vh);
-      const margin = 0.1;
-      let tx = 0, ty = 0;
-      for (let tries = 0; tries < 20; tries++) {
-        tx = vw * (margin + Math.random() * (1 - 2 * margin));
-        ty = vh * (margin + Math.random() * (1 - 2 * margin));
-        if (Math.hypot(tx - mcl.mean.x, ty - mcl.mean.y) >= minDist) break;
-      }
-      mcl.shift(tx - mcl.mean.x, ty - mcl.mean.y, vw, vh);
-      searching = false;
-      settled = false;
-      rescatterAt = performance.now() + KIDNAP_HOLD;
-    };
+    let kidnapAt = 0; // when the hovered kidnap zone fires (0: none pending)
 
     const resize = () => {
       vw = window.innerWidth;
@@ -341,10 +322,10 @@ export default function ParticleFilter() {
       }
       // A search keeps stepping even while the cursor is still.
       const now = performance.now();
-      // A kidnapped cloud gives up and starts over (even if the cursor is
+      // Kidnapped: start over from a uniform spread (even if the cursor is
       // still).
-      if (rescatterAt && now >= rescatterAt) {
-        rescatterAt = 0;
+      if (kidnapAt && now >= kidnapAt && scattered) {
+        kidnapAt = 0;
         mcl.scatter(vw, vh);
         // The new spread shows at once, not gliding out from the old spot.
         drawX.set(mcl.x.subarray(0, mcl.n));
@@ -472,7 +453,8 @@ export default function ParticleFilter() {
       overClickable = !!(e.target as Element | null)?.closest?.(CLICKABLE);
       overPanel = !!(e.target as Element | null)?.closest?.("[data-mcl-panel]");
       const kidnapZone = !!(e.target as Element | null)?.closest?.("[data-kidnap]");
-      if (kidnapZone && !overKidnap && present && scattered && !rescatterAt) kidnap();
+      if (kidnapZone && !overKidnap && present) kidnapAt = performance.now() + KIDNAP_DWELL;
+      else if (!kidnapZone) kidnapAt = 0; // left before it fired
       overKidnap = kidnapZone;
       moved = true;
       if (!present) {
@@ -514,6 +496,8 @@ export default function ParticleFilter() {
     };
     const onLeave = () => {
       present = false;
+      overKidnap = false;
+      kidnapAt = 0;
       settled = false; // let the dots finish gliding
     };
     // Switching tabs or windows also loses the cursor: whatever position it

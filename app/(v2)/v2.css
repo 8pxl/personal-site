@@ -73,6 +73,40 @@ html:has(.v2) {
   }
 }
 
+/* "unreliable" (data-kidnap): hovering it scatters the particle filter
+   after KIDNAP_DWELL (200ms, ParticleFilter.tsx). While it charges up the
+   word grows and shakes harder and harder, then settles as the particles
+   scatter. `scale` and `rotate`, not `transform`, so the two stack. */
+@keyframes v2-kidnap-shake {
+  0% { rotate: 0deg; }
+  12% { rotate: -2deg; }
+  25% { rotate: 2.5deg; }
+  38% { rotate: -4deg; }
+  50% { rotate: 5deg; }
+  62% { rotate: -6deg; }
+  75% { rotate: 4deg; }
+  88% { rotate: -2deg; }
+  100% { rotate: 0deg; }
+}
+
+.v2-kidnap {
+  display: inline-block;
+  transition: scale 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.v2-kidnap:hover {
+  scale: 1.12;
+  animation: v2-kidnap-shake 300ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-kidnap,
+  .v2-kidnap:hover {
+    transition: none;
+    animation: none;
+  }
+}
+
 /* The real cursor is hidden wherever the particle filter runs (a mouse that
    can hover): the dot it draws at its estimate stands in for it. Clicks
    still go to the real pointer. */

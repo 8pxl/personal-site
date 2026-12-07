@@ -259,19 +259,6 @@ export class Mcl {
     this.cov.xy = 0;
   }
 
-  // Moves the whole belief by (dx, dy), shape and all: the robot is carried
-  // off but thinks it's somewhere else (the kidnapped robot problem, run
-  // backwards: here the belief moves, not the robot).
-  shift(dx: number, dy: number, width: number, height: number) {
-    const { x, y, n } = this;
-    for (let i = 0; i < n; i++) {
-      x[i] = Math.min(width - 1, Math.max(0, x[i] + dx));
-      y[i] = Math.min(height - 1, Math.max(0, y[i] + dy));
-    }
-    this.mean.x = Math.min(width - 1, Math.max(0, this.mean.x + dx));
-    this.mean.y = Math.min(height - 1, Math.max(0, this.mean.y + dy));
-  }
-
   // Motion update over dt seconds: the (noisy, biased) odometry delta plus
   // each particle's own drifting error velocity.
   predict(dx: number, dy: number, dt: number, width: number, height: number) {
