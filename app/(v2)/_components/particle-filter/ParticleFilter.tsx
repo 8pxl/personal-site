@@ -222,6 +222,14 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
         kidnapped = true;
       }
     };
+    // Click anywhere (but on a link or control) to throw the filter back to
+    // a uniform spread and watch it re-converge; the dots glide out.
+    const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || !scattered) return;
+      if ((e.target as Element | null)?.closest("a, button, input, textarea, select, label, [role='button']")) return;
+      mcl.scatter(vw, vh);
+      settled = false;
+    };
     const onLeave = () => {
       present = false;
       settled = false; // let the dots finish gliding, then redraw without the estimate
@@ -230,6 +238,7 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
     resize();
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("click", onClick);
     document.documentElement.addEventListener("pointerleave", onLeave);
     document.addEventListener("animationend", onIntroEnd);
     const ro = new ResizeObserver(() => { mapDirty = true; });
@@ -243,6 +252,7 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
       ro.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("click", onClick);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("animationend", onIntroEnd);
     };
