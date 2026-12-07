@@ -50,7 +50,7 @@ const ou = (v: number, sigma: number, tau: number, dt: number) => {
 // solid boxes. Text is also returned on its own: only text gets the cloud
 // faded behind it. Text inside pop-ups (data-cloud-cover: tooltips, link
 // previews) is skipped; it's usually hidden.
-function collectObstacles(root: Element | null): { all: Rect[]; text: Rect[] } {
+export function collectObstacles(root: Element | null): { all: Rect[]; text: Rect[] } {
   const rects: Rect[] = [];
   if (!root) return { all: rects, text: rects };
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
