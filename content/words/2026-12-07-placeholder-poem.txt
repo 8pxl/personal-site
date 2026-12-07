@@ -1,8 +1,0 @@
-kind: poem
-title: placeholder poem
-
-replace me with a poem
-line breaks stay
-  where you put them
-
-even blank lines between stanzas

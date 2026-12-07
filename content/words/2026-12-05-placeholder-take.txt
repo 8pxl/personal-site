@@ -1,3 +1,0 @@
-kind: take
-
-placeholder take: a quick opinion goes here. one file per entry in content/words/, newest first.
