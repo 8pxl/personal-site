@@ -194,7 +194,11 @@ export class Mcl {
   mean = { x: 0, y: 0 };
   cov = { xx: 0, yy: 0, xy: 0 };
 
-  constructor(readonly n: number) {
+  // Particles in use; at most `capacity` (see setCount).
+  n: number;
+
+  constructor(readonly capacity: number) {
+    const n = (this.n = capacity);
     this.x = new Float32Array(n);
     this.y = new Float32Array(n);
     this.vx = new Float32Array(n);
@@ -205,6 +209,24 @@ export class Mcl {
     this.ny = new Float32Array(n);
     this.nvx = new Float32Array(n);
     this.nvy = new Float32Array(n);
+  }
+
+  // Changes how many particles are in use (for adapting to slow devices).
+  // Growing fills the new slots with copies of random existing particles,
+  // so the belief is unchanged; shrinking keeps the first k (after a
+  // resample they're an unbiased sample of the cloud).
+  setCount(count: number) {
+    const k = Math.max(1, Math.min(this.capacity, Math.round(count)));
+    const { x, y, vx, vy, n } = this;
+    for (let i = n; i < k; i++) {
+      const j = (rand() * n) | 0;
+      x[i] = x[j];
+      y[i] = y[j];
+      vx[i] = vx[j];
+      vy[i] = vy[j];
+    }
+    this.n = k;
+    this.w.fill(1 / k);
   }
 
   // Global localisation: no idea where the cursor is.

@@ -7,6 +7,14 @@ import { BEAMS, BEAM_COS, BEAM_SIN, MAX_RANGE, Mcl, World, gauss, type Rect } fr
 import { drawCloud, LINGER_MS } from "./draw";
 
 const PARTICLES = 1500;
+// Adaptive quality: if the filter's per-frame work (step + draw) runs long
+// on a slow device, use fewer particles; step back up when there's room.
+// Fast machines stay at the top tier.
+const TIERS = [1500, 900, 500];
+const SLOW_MS = 5; // average work per frame above this: step down
+const FAST_MS = 1.5; // below this for a while: step up
+const SLOW_FRAMES = 20;
+const FAST_FRAMES = 180;
 
 // Odometry noise: the deltas the filter is told are off by ~8% plus jitter.
 const ODO_SCALE_NOISE = 0.08;
@@ -152,7 +160,7 @@ export default function ParticleFilter() {
     const draw = (dt: number) => {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
-      drawCloud(ctx, { vw, vh, dt, n: PARTICLES, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects, covers: visibleCovers(), idle: (performance.now() - lastMoveAt) / 1000 });
+      drawCloud(ctx, { vw, vh, dt, n: mcl.n, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects, covers: visibleCovers(), idle: (performance.now() - lastMoveAt) / 1000 });
     };
 
     // Moves the drawn dots toward the particles; returns whether they've
@@ -161,7 +169,7 @@ export default function ParticleFilter() {
       const k = reduceMotion ? 1 : 1 - Math.exp(-dt / GLIDE_TAU);
       const { x, y } = mcl;
       let maxGap = 0;
-      for (let i = 0; i < PARTICLES; i++) {
+      for (let i = 0; i < mcl.n; i++) {
         const gx = x[i] - drawX[i], gy = y[i] - drawY[i];
         drawX[i] += gx * k;
         drawY[i] += gy * k;
@@ -193,6 +201,7 @@ export default function ParticleFilter() {
       const lingering = now - lastActivity < LINGER_MS;
       if (!step && scattered && settled && !lingering) return;
 
+      const workStart = performance.now();
       if (mapDirty) {
         const obstacles = collectObstacles(root);
         world.build(vw, vh, obstacles.all);
@@ -240,6 +249,29 @@ export default function ParticleFilter() {
 
       settled = glide(dt);
       draw(dt);
+      if (step) adapt(performance.now() - workStart);
+    };
+
+    // Average work per stepped frame; steps the particle count between tiers.
+    let workAvg = 0, slowFor = 0, fastFor = 0, tier = 0;
+    const adapt = (ms: number) => {
+      workAvg += (ms - workAvg) * 0.1;
+      slowFor = workAvg > SLOW_MS ? slowFor + 1 : 0;
+      fastFor = workAvg < FAST_MS ? fastFor + 1 : 0;
+      let next = tier;
+      if (slowFor >= SLOW_FRAMES && tier < TIERS.length - 1) next = tier + 1;
+      else if (fastFor >= FAST_FRAMES && tier > 0) next = tier - 1;
+      if (next === tier) return;
+      const before = mcl.n;
+      tier = next;
+      mcl.setCount(TIERS[tier]);
+      // New particles appear where their copies are drawn.
+      for (let i = before; i < mcl.n; i++) {
+        drawX[i] = mcl.x[i];
+        drawY[i] = mcl.y[i];
+      }
+      slowFor = fastFor = 0;
+      workAvg = (SLOW_MS + FAST_MS) / 2;
     };
 
     const onMove = (e: PointerEvent) => {
