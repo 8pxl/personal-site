@@ -4,6 +4,8 @@ type Props = {
   href: string;
   // The site's favicon, shown in a small badge before the label.
   icon: string;
+  // Badge background behind the favicon; defaults to white.
+  iconBg?: string;
   // A preview of the site, shown in a card on hover / keyboard focus.
   preview: string;
   previewAlt: string;
@@ -15,7 +17,7 @@ type Props = {
 // and leaves instantly; it grows from 96% out of the link's corner with a
 // strong ease-out. Reduced motion: fade only. Tailwind's hover variant only
 // applies on devices that can actually hover.
-export default function PreviewLink({ href, icon, preview, previewAlt, children }: Props) {
+export default function PreviewLink({ href, icon, iconBg = "#fff", preview, previewAlt, children }: Props) {
   return (
     <a
       href={href}
@@ -23,11 +25,17 @@ export default function PreviewLink({ href, icon, preview, previewAlt, children 
       rel="noreferrer"
       className="group relative inline-block text-fg decoration-fg/30 underline-offset-4 outline-none hover:underline focus-visible:underline"
     >
-      {/* Inline (not a flex row) so the label keeps the paragraph's baseline;
-          the badge drops 0.22em below it, centring its 1.15em on the line. */}
-      <span className="mr-[0.35em] inline-flex size-[1.15em] items-center justify-center overflow-hidden rounded-[0.3em] border border-fg/10 bg-white align-[-0.22em]">
-        {/* eslint-disable-next-line @next/next/no-img-element -- 64px favicon; next/image adds nothing here */}
-        <img src={icon} alt="" className="size-[75%]" />
+      {/* The label keeps the paragraph's baseline. The badge is an
+          inline-block that clips its contents, so its baseline is exactly its
+          bottom edge (a flex box would take it from the image instead); it
+          drops 0.22em below the text baseline, centring its 1.15em on the
+          line. */}
+      <span
+        className="relative mr-[0.35em] inline-block size-[1.15em] overflow-hidden rounded-[0.3em] border border-fg/10 align-[-0.22em]"
+        style={{ background: iconBg }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- tiny favicon; next/image adds nothing here */}
+        <img src={icon} alt="" className="absolute inset-[12.5%] size-[75%]" />
       </span>
       {children}
       <span

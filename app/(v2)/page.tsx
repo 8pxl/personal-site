@@ -30,6 +30,7 @@ export default function Home() {
             <PreviewLink
               href="https://www.respan.ai"
               icon="/links/respan-icon.svg"
+              iconBg="#1A1A1F"
               preview="/links/respan-preview.jpg"
               previewAlt="Respan: route, monitor, and evaluate every agent run"
             >
