@@ -5,6 +5,7 @@ import Work from "./_components/work/Work";
 import WorkHeader from "./_components/work/WorkHeader";
 import Socials from "./_components/Socials";
 import PhotoStack from "./_components/PhotoStack";
+import PhotoCarousel from "./_components/photos/PhotoCarousel";
 import WhatIsThis from "./_components/WhatIsThis";
 import HoverNote from "./_components/HoverNote";
 
@@ -75,6 +76,10 @@ export default function Home() {
         {/* Videos stay out of the load reveal (fading a layer with a
             decoding video stutters). */}
         <Work />
+      </section>
+      <section aria-labelledby="photos" className="pb-56">
+        <WorkHeader id="photos" title="photos" />
+        <PhotoCarousel />
       </section>
     </div>
   );

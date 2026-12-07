@@ -16,9 +16,9 @@ export const HEADING_SCROLL = {
   ease: "none",
 } as const;
 
-// The "things" heading, scrubbed in by scroll like v1: it fades up out of a
-// slight blur. Off with reduced motion.
-export default function WorkHeader() {
+// A section heading ("things", "photos"), scrubbed in by scroll like v1: it
+// fades up out of a slight blur. Off with reduced motion.
+export default function WorkHeader({ id = "work", title = "things" }: { id?: string; title?: string }) {
   const scope = useRef<HTMLDivElement>(null);
 
   useGSAP(
@@ -50,8 +50,8 @@ export default function WorkHeader() {
 
   return (
     <div ref={scope}>
-      <h2 id="work" className="mb-6 text-2xl font-medium tracking-tight md:text-3xl">
-        things
+      <h2 id={id} className="mb-6 text-2xl font-medium tracking-tight md:text-3xl">
+        {title}
       </h2>
     </div>
   );

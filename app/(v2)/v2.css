@@ -56,3 +56,19 @@ html:has(.v2) body {
     cursor: none !important;
   }
 }
+
+/* Except in the full-screen photo grid, which covers the canvas the dot is
+   drawn on: a real grab hand there. */
+@media (hover: hover) and (pointer: fine) {
+  html:has(.v2) .v2-pan,
+  html:has(.v2) .v2-pan * {
+    cursor: grab !important;
+  }
+  html:has(.v2) .v2-pan[data-dragging],
+  html:has(.v2) .v2-pan[data-dragging] * {
+    cursor: grabbing !important;
+  }
+  html:has(.v2) .v2-pan button {
+    cursor: pointer !important;
+  }
+}
