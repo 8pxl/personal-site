@@ -41,6 +41,14 @@ const GLIDE_TAU = 0.12; // s
 // growing with sqrt(time)) until a particle explains every reading this well.
 const SEARCH_RATE = 200; // px / sqrt(s)
 const FOUND_FIT = 0.5;
+// Kidnap zones ([data-kidnap], the word "unreliable"): entering one throws
+// the whole cloud, still tight and confident, to a wrong spot at least
+// KIDNAP_MIN_DIST (of the smaller screen side) away. It sits there, sure of
+// itself, for KIDNAP_HOLD, then gives up and starts over from a uniform
+// spread, like a robot that notices nothing matches any more. Once per
+// entry: the zone re-arms when the cursor leaves it.
+const KIDNAP_MIN_DIST = 0.4;
+const KIDNAP_HOLD = 700; // ms
 
 // One step of an Ornstein-Uhlenbeck process: a value that wanders randomly
 // but is pulled back toward zero, with spread `sigma` and memory `tau`.
@@ -186,6 +194,24 @@ export default function ParticleFilter() {
     let settled = true; // drawn dots have caught up with the particles
     let moved = false; // pointer moved since the last filter step
     let lastActivity = 0; // for renderers that keep fading after settling
+    let overKidnap = false; // cursor over a kidnap zone (it fires on entry)
+    let rescatterAt = 0; // when a kidnapped cloud gives up (0: not kidnapped)
+
+    // Throws the cloud to a random spot far from where it is now.
+    const kidnap = () => {
+      const minDist = KIDNAP_MIN_DIST * Math.min(vw, vh);
+      const margin = 0.1;
+      let tx = 0, ty = 0;
+      for (let tries = 0; tries < 20; tries++) {
+        tx = vw * (margin + Math.random() * (1 - 2 * margin));
+        ty = vh * (margin + Math.random() * (1 - 2 * margin));
+        if (Math.hypot(tx - mcl.mean.x, ty - mcl.mean.y) >= minDist) break;
+      }
+      mcl.shift(tx - mcl.mean.x, ty - mcl.mean.y, vw, vh);
+      searching = false;
+      settled = false;
+      rescatterAt = performance.now() + KIDNAP_HOLD;
+    };
 
     const resize = () => {
       vw = window.innerWidth;
@@ -314,8 +340,16 @@ export default function ParticleFilter() {
         mapDirty = true;
       }
       // A search keeps stepping even while the cursor is still.
-      const step = present && (moved || mapDirty || searching);
       const now = performance.now();
+      // A kidnapped cloud gives up and starts over (even if the cursor is
+      // still).
+      if (rescatterAt && now >= rescatterAt) {
+        rescatterAt = 0;
+        mcl.scatter(vw, vh);
+        searching = false;
+        settled = false;
+      }
+      const step = present && (moved || mapDirty || searching);
       if (step || !settled) lastActivity = now;
       const lingering = now - lastActivity < LINGER_MS;
       // The debug view animates, so it keeps drawing while the cursor's in.
@@ -434,6 +468,9 @@ export default function ParticleFilter() {
       mouseY = e.clientY;
       overClickable = !!(e.target as Element | null)?.closest?.(CLICKABLE);
       overPanel = !!(e.target as Element | null)?.closest?.("[data-mcl-panel]");
+      const kidnapZone = !!(e.target as Element | null)?.closest?.("[data-kidnap]");
+      if (kidnapZone && !overKidnap && present && scattered && !rescatterAt) kidnap();
+      overKidnap = kidnapZone;
       moved = true;
       if (!present) {
         // Coming back from outside the window: no odometry for the jump.

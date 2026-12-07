@@ -36,7 +36,9 @@ export default function Home() {
         </div>
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">
           <p data-reveal style={reveal(1)}>
-            builds reliably unreliable{" "}
+            {/* Hovering "unreliable" kidnaps the cursor estimate (see
+                KIDNAP_HOLD in ParticleFilter.tsx). */}
+            builds reliably <span data-kidnap="">unreliable</span>{" "}
             <HoverNote
               id="robot-note"
               note="a robot i'm particularly proud of"
