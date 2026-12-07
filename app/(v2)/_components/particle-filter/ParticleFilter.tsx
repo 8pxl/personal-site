@@ -43,6 +43,7 @@ const SEARCH_RATE = 200; // px / sqrt(s)
 const FOUND_FIT = 0.5;
 // How far around the word "unreliable" its rescatter reaches (KidnapWord).
 const KIDNAP_RADIUS = 400; // px
+const KIDNAP_BURST = 8; // px: how tightly the dots start bunched on the word
 
 // One step of an Ornstein-Uhlenbeck process: a value that wanders randomly
 // but is pulled back toward zero, with spread `sigma` and memory `tau`.
@@ -333,10 +334,14 @@ export default function ParticleFilter() {
       // still).
       if (rescatter && scattered) {
         mcl.scatterAround(rescatter.x, rescatter.y, KIDNAP_RADIUS, vw, vh);
+        // The dots burst out of the word: they start bunched on it and the
+        // glide (GLIDE_TAU) carries them out to their new spots, ease-out,
+        // trailing streaks.
+        for (let i = 0; i < mcl.n; i++) {
+          drawX[i] = rescatter.x + gauss() * KIDNAP_BURST;
+          drawY[i] = rescatter.y + gauss() * KIDNAP_BURST;
+        }
         rescatter = null;
-        // The new spread shows at once, not gliding out from the old spot.
-        drawX.set(mcl.x.subarray(0, mcl.n));
-        drawY.set(mcl.y.subarray(0, mcl.n));
         searching = false;
         settled = false;
       }
