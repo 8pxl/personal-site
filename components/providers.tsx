@@ -34,6 +34,9 @@ export default function Providers({ children }: { children: React.ReactNode }) {
         tl
           // A killed enter animation can leave the overlay mid-state;
           // snap everything back to its baseline before wiping.
+          // The overlay rests as 1px dots, hidden so they don't show on a
+          // light page.
+          .set(["#transitionCircle1", "#transitionCircle2", "#transitionRing"], { visibility: "visible" })
           .set(["#transitionCircle1", "#transitionCircle2"], { width: "1px", height: "1px" })
           .set("#transitionRing", { width: "1px", height: "1px", outlineWidth: "0px", background: ringColor })
           .to("#transitionCircle1", { width: diagonal, height: diagonal, duration: wipeDir })
@@ -70,7 +73,8 @@ export default function Providers({ children }: { children: React.ReactNode }) {
           .set("#transitionCircle2", { width: 0, height: 0 })
           .to("#transitionRing", { width: diagonal, height: diagonal, duration: 0.7 })
           .to("#transitionRing", { outlineWidth: "0px", duration: 0.7 }, "-=0.35")
-          .set("#transitionRing", { width: "1px", height: "1px", background: ringColor });
+          .set("#transitionRing", { width: "1px", height: "1px", background: ringColor })
+          .set(["#transitionCircle1", "#transitionCircle2", "#transitionRing"], { visibility: "hidden" });
         return () => tl.kill();
       }}
     >

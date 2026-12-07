@@ -10,13 +10,13 @@ export default function TransitionLayer() {
     <>
 
       {/* <div id="transitionCircle0" className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2  */}
-      {/*           rounded-full w-[1px] h-[1px] scale-none z-50" */}
+      {/*           rounded-full w-[1px] h-[1px] scale-none z-50 invisible" */}
       {/*   style={{ */}
       {/*     background: col0 */}
       {/*   }}> */}
       {/* </div > */}
       <div id="transitionCircle1" className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 
-                rounded-full w-[1px] h-[1px] scale-none z-50"
+                rounded-full w-[1px] h-[1px] scale-none z-50 invisible"
         style={{
           background: col1
         }}>
@@ -24,7 +24,7 @@ export default function TransitionLayer() {
 
 
       <div id="transitionCircle2" className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 
-                rounded-full w-[1px] h-[1px] scale-none z-50"
+                rounded-full w-[1px] h-[1px] scale-none z-50 invisible"
         style={{
           background: col2
         }}>
@@ -32,7 +32,7 @@ export default function TransitionLayer() {
 
 
       <div id="transitionRing" className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 
-                rounded-full outline-[0px] w-[1px] h-[1px] scale-none z-51"
+                rounded-full outline-[0px] w-[1px] h-[1px] scale-none z-51 invisible"
         style={{
           outlineColor: col3,
           background: col3
