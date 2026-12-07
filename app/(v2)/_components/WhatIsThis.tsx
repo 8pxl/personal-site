@@ -1,9 +1,16 @@
-// "where is my cursor?" with a tooltip explaining the particle filter.
+import AwesomeMode from "./AwesomeMode";
+
+// "where is my cursor?" with a card explaining the particle filter, and the
+// awesome mode switch at its foot (AwesomeMode.tsx).
 // The page only shows it where the filter runs (a mouse that can hover). The
-// tooltip opens
-// on hover or keyboard focus after 150ms (so passing over doesn't flash it),
-// scaling from 97% out of its top-left corner (where the trigger is) with a
-// strong ease-out; it closes without the delay. Reduced motion: fade only.
+// card opens on hover or keyboard focus after 150ms (so passing over doesn't
+// flash it), scaling from 97% out of its top-left corner (where the trigger
+// is) with a strong ease-out; it closes without the delay. Reduced motion:
+// fade only.
+// It holds a control, so it takes the pointer while open (and only then),
+// with an invisible bridge over the gap under the trigger so moving down
+// into it doesn't close it; Tab from the trigger reaches the switch and
+// keeps it open (focus-within).
 // It's a data-cloud-cover, so the cloud fades over it (like behind text) while it's open.
 export default function WhatIsThis() {
   return (
@@ -16,22 +23,25 @@ export default function WhatIsThis() {
         where is my cursor?
       </button>
       <span
-        id="what-is-this"
-        role="tooltip"
         data-cloud-cover=""
-        className="pointer-events-none invisible absolute top-full left-0 z-30 mt-3 w-80 origin-top-left scale-[0.97] rounded-2xl border border-fg/10 bg-surface p-2 text-left opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.16)] transition-[opacity,scale,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-focus-within:visible group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-150 motion-reduce:scale-100"
+        className="pointer-events-none invisible absolute top-full left-0 z-30 mt-3 w-80 origin-top-left scale-[0.97] rounded-2xl border border-fg/10 bg-surface p-2 text-left opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.16)] transition-[opacity,scale,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] before:absolute before:inset-x-0 before:-top-3 before:h-3 before:content-[''] group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-150 motion-reduce:scale-100"
       >
-        <span className="block px-2 pt-2 text-[15px] font-medium">mysterious cursor effect</span>
-        <span className="block px-2 pt-1.5 pb-2 text-sm leading-relaxed text-fg/60">
-          robots don&apos;t get to know exactly where they are, so neither does your cursor! its position is
-          estimated using monte carlo localization.
-          <span className="mt-2 block">
-            each particle represents a guess at the possible location of the mouse, watch the guesses converge
-            as you move the mouse around.
+        <span id="what-is-this" className="block">
+          <span className="block px-2 pt-2 text-[15px] font-medium">mysterious cursor effect</span>
+          <span className="block px-2 pt-1.5 pb-2 text-sm leading-relaxed text-fg/60">
+            robots don&apos;t get to know exactly where they are, so neither does your cursor! its position is
+            estimated using monte carlo localization.
+            <span className="mt-2 block">
+              each particle represents a guess at the possible location of the mouse, watch the guesses converge
+              as you move the mouse around.
+            </span>
+            <span className="mt-2 block">
+              click to re-scatter the particles (helps if the estimate drifts away from your cursor)
+            </span>
           </span>
-          <span className="mt-2 block">
-            click to re-scatter the particles (helps if the estimate drifts away from your cursor)
-          </span>
+        </span>
+        <span className="mx-2 mb-1 flex border-t border-fg/10 pt-2.5 pb-1.5 text-sm">
+          <AwesomeMode className="w-full flex-row-reverse justify-between" />
         </span>
       </span>
     </span>

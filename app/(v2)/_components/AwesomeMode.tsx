@@ -6,14 +6,24 @@ import { KNOBS, mclSettings } from "./particle-filter/settings";
 
 const useMcl = () => useSyncExternalStore(mclSettings.subscribe, mclSettings.get, mclSettings.get);
 
-function Switch({ on, onChange, children }: { on: boolean; onChange: (on: boolean) => void; children: React.ReactNode }) {
+function Switch({
+  on,
+  onChange,
+  children,
+  className = "",
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       onClick={() => onChange(!on)}
-      className="group/switch inline-flex items-center gap-2 align-middle outline-none"
+      className={`group/switch inline-flex items-center gap-2 align-middle outline-none ${className}`}
     >
       <span
         className={`relative h-4 w-7 shrink-0 rounded-full transition-colors duration-200 ease-[ease] group-focus-visible/switch:outline-2 group-focus-visible/switch:outline-offset-2 group-focus-visible/switch:outline-fg ${
@@ -31,7 +41,7 @@ function Switch({ on, onChange, children }: { on: boolean; onChange: (on: boolea
   );
 }
 
-// "awesome mode": a switch next to "where is my cursor?" that opens a panel
+// "awesome mode": a switch in the "where is my cursor?" tooltip that opens a panel
 // of knobs on the particle filter (settings.ts): how many rays, how far they
 // reach, particle count, how noisy the sensors and odometry really are, and
 // how much the filter trusts each reading. Plus a debug view showing the map,
@@ -41,7 +51,7 @@ function Switch({ on, onChange, children }: { on: boolean; onChange: (on: boolea
 // The panel sits in the screen's bottom-left corner, outside the scrolling
 // content (ScrollSmoother transforms it, which would break position: fixed),
 // above the cursor canvas, so the real cursor shows over it (v2.css).
-export default function AwesomeMode() {
+export default function AwesomeMode({ className }: { className?: string }) {
   const { on, values } = useMcl();
   const [host, setHost] = useState<Element | null>(null);
   useEffect(() => setHost(document.querySelector(".v2")), []);
@@ -55,7 +65,7 @@ export default function AwesomeMode() {
 
   return (
     <>
-      <Switch on={on} onChange={mclSettings.setOn}>
+      <Switch on={on} onChange={mclSettings.setOn} className={className}>
         awesome mode
       </Switch>
       {host &&

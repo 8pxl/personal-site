@@ -5,6 +5,7 @@ import { gsap } from "gsap";
 import { ScrollSmoother } from "gsap/ScrollSmoother";
 import { MAX_BEAMS, beams, setBeams, Mcl, World, gauss, type Rect } from "./mcl";
 import { drawCloud, LINGER_MS } from "./draw";
+import { drawDebug, resetDebugTrail } from "./debug";
 import { DEFAULTS, RANGE_MAX, mclSettings } from "./settings";
 
 const PARTICLES = 1500;
@@ -215,62 +216,9 @@ export default function ParticleFilter() {
     let overClickable = false;
     let hoverT = 0;
 
-    // Debug view (awesome mode): what the filter works with, drawn over the
-    // whole canvas, so the whole canvas is cleared the frame after.
-    //   - the map: every box the beams can hit, outlined;
-    //   - the readings: the beams from the real cursor (accent), with a dot
-    //     where each one hit (none for "no return");
-    //   - what the estimate would read if it were right: the same beams cast
-    //     from the dot, dashed. Where the two disagree is what pulls the
-    //     cloud;
-    //   - the real cursor: an accent ring.
+    // Awesome mode's debug view (debug.ts) draws over the whole canvas, so
+    // the whole canvas is cleared the frame after.
     let debugDrawn = false;
-    const drawDebug = () => {
-      const n = Math.min(readCount, beams.n);
-      const { cos, sin } = beams;
-      ctx.save();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = fg;
-      ctx.globalAlpha = 0.16;
-      ctx.beginPath();
-      for (const r of world.rects) ctx.rect(r.left + 0.5, r.top + 0.5, r.right - r.left - 1, r.bottom - r.top - 1);
-      ctx.stroke();
-
-      ctx.setLineDash([3, 4]);
-      ctx.globalAlpha = 0.5;
-      ctx.beginPath();
-      for (let b = 0; b < beams.n; b++) {
-        const t = Math.min(mcl.maxRange, world.raycast(arrowX, arrowY, cos[b], sin[b]));
-        ctx.moveTo(arrowX, arrowY);
-        ctx.lineTo(arrowX + cos[b] * t, arrowY + sin[b] * t);
-      }
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.strokeStyle = ctx.fillStyle = accent;
-      ctx.globalAlpha = 0.85;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      for (let b = 0; b < n; b++) {
-        ctx.moveTo(mouseX, mouseY);
-        ctx.lineTo(mouseX + cos[b] * ranges[b], mouseY + sin[b] * ranges[b]);
-      }
-      ctx.stroke();
-      ctx.beginPath();
-      for (let b = 0; b < n; b++) {
-        if (ranges[b] >= mcl.maxRange) continue;
-        const hx = mouseX + cos[b] * ranges[b], hy = mouseY + sin[b] * ranges[b];
-        ctx.moveTo(hx + 2.5, hy);
-        ctx.arc(hx, hy, 2.5, 0, Math.PI * 2);
-      }
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.beginPath();
-      ctx.arc(mouseX, mouseY, 6, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-      debugDrawn = true;
-    };
 
     const draw = (dt: number) => {
       if (debugDrawn) {
@@ -284,12 +232,30 @@ export default function ParticleFilter() {
       arrowBox = { x: 0, y: 0, w: 0, h: 0 };
       if (!present) {
         arrowX = arrowY = NaN;
+        resetDebugTrail();
         return;
       }
       const k = reduceMotion || Number.isNaN(arrowX) ? 1 : 1 - Math.exp(-dt / ARROW_TAU);
       arrowX = Number.isNaN(arrowX) ? mcl.mean.x : arrowX + (mcl.mean.x - arrowX) * k;
       arrowY = Number.isNaN(arrowY) ? mcl.mean.y : arrowY + (mcl.mean.y - arrowY) * k;
-      if (cfg.debug) drawDebug();
+      if (cfg.debug) {
+        drawDebug(ctx, {
+          now: performance.now(),
+          fg,
+          accent,
+          world,
+          maxRange: mcl.maxRange,
+          ranges,
+          readCount,
+          truth: { x: mouseX, y: mouseY },
+          est: { x: arrowX, y: arrowY },
+          cov: mcl.cov,
+          n: mcl.n,
+          px: drawX,
+          py: drawY,
+        });
+        debugDrawn = true;
+      }
       // Solid, at full strength: the cloud's drawing leaves the context's
       // alpha at whatever the rings faded to, so reset it first.
       ctx.globalAlpha = 1;
@@ -349,7 +315,8 @@ export default function ParticleFilter() {
       const now = performance.now();
       if (step || !settled) lastActivity = now;
       const lingering = now - lastActivity < LINGER_MS;
-      if (!step && scattered && settled && !lingering) return;
+      // The debug view animates, so it keeps drawing while the cursor's in.
+      if (!step && scattered && settled && !lingering && !(cfg.debug && present)) return;
 
       const workStart = performance.now();
       if (mapDirty) {
