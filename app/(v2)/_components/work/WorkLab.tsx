@@ -6,7 +6,7 @@ import { VARIANTS } from "./variants";
 import "./picker.css";
 
 // Prototype harness: the work list with a picker to flip between caption
-// layouts. Keys 1-9 / 0 (for the 10th) or left/right; persists in ?w=N.
+// layouts. Keys 1-9 / 0 (for the 10th), left/right for all; persists in ?w=N.
 export default function WorkLab() {
   const [current, setCurrent] = useState(0);
   const [mounted, setMounted] = useState(false);

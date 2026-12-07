@@ -321,6 +321,102 @@ export function Polaroid() {
   );
 }
 
+// 11. Shelving: the work hung on a wall system. Brushed-steel rails with
+//     slot perforations run down both sides; each video sits on an accent-
+//     blue shelf (thin plate, upturned ends, spanning rail to rail) with a
+//     cabinet hanging below it: the top drawer is the caption (click to pull
+//     it open for the description), the bottom drawer the link.
+
+// Steel: banded grey gradient (brushed highlights), with a slot every 14px.
+const STEEL =
+  "linear-gradient(to right, #8b9096 0%, #d9dde1 22%, #f6f7f8 38%, #b5bbc1 55%, #eef0f2 72%, #8e949a 100%)";
+const SLOTS = "repeating-linear-gradient(to bottom, transparent 0 8px, rgba(20,22,26,0.55) 8px 14px)";
+
+function Rail({ side }: { side: "left" | "right" }) {
+  return (
+    <div
+      aria-hidden
+      // Phones: the side padding is narrower than the rails' offset, so no rails.
+      className={`pointer-events-none absolute top-0 bottom-0 hidden w-2.5 rounded-[2px] sm:block shadow-[1px_0_2px_rgba(27,25,23,0.18)] ${side === "left" ? "-left-8" : "-right-8"}`}
+      style={{ background: STEEL }}
+    >
+      <div className="absolute inset-y-2 left-1/2 w-[2px] -translate-x-1/2 rounded-full" style={{ background: SLOTS }} />
+    </div>
+  );
+}
+
+// The shelf in front view: a thin plate with its ends bent up, spanning from
+// rail to rail (it overhangs the column by the rails' offset).
+function Shelf() {
+  return (
+    <div aria-hidden className="relative -mx-2 -mt-[13px] h-[18px] sm:-mx-[1.85rem]">
+      <div className="absolute inset-0 rounded-b-[7px] border-x-[5px] border-b-[5px] border-accent shadow-[0_6px_10px_-4px_rgba(27,25,23,0.35)]" />
+    </div>
+  );
+}
+
+function Cabinet({ w }: { w: Work }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const handle = "absolute top-2 left-1/2 h-[7px] w-16 -translate-x-1/2 rounded-full bg-fg/55 shadow-[inset_0_2px_2px_rgba(0,0,0,0.45)]";
+  return (
+    <div className="mt-3 overflow-hidden rounded-[3px] bg-accent p-1.5 text-bg shadow-[0_8px_18px_-8px_rgba(27,25,23,0.45)]">
+      {/* Top drawer: the caption. */}
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((o) => !o)}
+        className="relative block w-full rounded-[2px] border border-white/15 bg-white/[0.06] px-4 pt-6 pb-3 text-left outline-none transition-colors duration-150 hover:bg-white/[0.1] focus-visible:ring-2 focus-visible:ring-white/50"
+      >
+        <span aria-hidden className={handle} />
+        <span className="flex items-baseline justify-between gap-4">
+          <span className="font-medium">{w.title}</span>
+          <span className="text-sm opacity-70">{w.kind}</span>
+        </span>
+      </button>
+      <div
+        id={id}
+        className={`grid transition-[grid-template-rows] duration-[250ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+      >
+        <div className="overflow-hidden" inert={!open}>
+          <p className="px-4 pt-3 pb-2 text-sm leading-relaxed opacity-90">{w.description}</p>
+        </div>
+      </div>
+      {/* Bottom drawer: the link. */}
+      {w.link ? (
+        <a
+          href={w.link.href}
+          target="_blank"
+          rel="noreferrer"
+          className="relative mt-1.5 block rounded-[2px] border border-white/15 bg-white/[0.06] px-4 pt-6 pb-3 text-sm outline-none transition-colors duration-150 hover:bg-white/[0.1] focus-visible:ring-2 focus-visible:ring-white/50"
+        >
+          <span aria-hidden className={handle} />
+          {w.link.label} ↗
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
+export function Shelving() {
+  return (
+    <div className="relative py-2">
+      <Rail side="left" />
+      <Rail side="right" />
+      <div className="flex flex-col gap-14">
+        {WORK.map((w) => (
+          <article key={w.title}>
+            <VideoTile src={w.video} label={w.title} />
+            <Shelf />
+            <Cabinet w={w} />
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export const VARIANTS = [
   { name: "Placard", Component: Placard },
   { name: "Zig-zag", Component: ZigZag },
@@ -332,4 +428,5 @@ export const VARIANTS = [
   { name: "Preview list", Component: PreviewList },
   { name: "Tabs", Component: Tabs },
   { name: "Polaroid", Component: Polaroid },
+  { name: "Shelving", Component: Shelving },
 ];
