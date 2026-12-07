@@ -64,9 +64,9 @@ function centre(i: number, cell: number) {
 // you can pan it any way without hitting an edge.
 // - Pan by dragging (mouse or touch, with a flick to throw), the wheel or
 //   trackpad (both axes), or the arrow keys. Esc or the X button shuts it.
-// - Opening: the clicked photo grows from its carousel frame into the
-//   middle of the screen, uncropping to its full width on the way, and the
-//   rest fade up around it, nearest first. Closing is a quick fade.
+// - Opening: the clicked photo opens in place, where its carousel frame
+//   was (the grid is lined up under it), uncropping to its full width, and
+//   the rest fade up around it, nearest first. Closing is a quick fade.
 // - The page behind stops scrolling while it's open (ScrollSmoother paused).
 // - The real cursor (a grab hand) shows here: the particle filter's dot is
 //   drawn under it.
@@ -128,10 +128,17 @@ export default function PhotoGrid({
     ty: number;
     cell: number;
   } | null>(null);
+  // Opened from a carousel frame: the grid is lined up so the clicked photo
+  // sits right where it was in the frame (its centre is `shift` px off the
+  // frame's, from the parallax), so it opens in place rather than flying to
+  // the middle. Otherwise that photo starts in the middle of the screen.
   if (!pan.current) {
     const c = centre(start.index, cell);
-    const x = c.x - size.vw / 2;
-    const y = c.y - size.vh / 2;
+    const r = start.rect;
+    const ax = r ? r.left + r.width / 2 + start.shift : size.vw / 2;
+    const ay = r ? r.top + r.height / 2 : size.vh / 2;
+    const x = c.x - ax;
+    const y = c.y - ay;
     pan.current = { x, y, tx: x, ty: y, cell };
   }
 
@@ -202,8 +209,10 @@ export default function PhotoGrid({
         ease: "power2.out",
       });
 
-      // The clicked photo: from its frame's rect to the middle of the screen.
-      // With no frame to come from it fades up with the rest, first.
+      // The clicked photo: from its frame's rect, in place (the grid is lined
+      // up under it, see pan above), growing to its grid size as the crop
+      // opens out. With no frame to come from it fades up with the rest,
+      // first.
       const i = start.index;
       const b = box(i, cell);
       const r = start.rect;
@@ -212,15 +221,11 @@ export default function PhotoGrid({
         // The photo's centre sat `shift` px off the frame's; the box starts
         // there, clipped to the frame's width, and the clip opens out.
         const s = r.height / b.h;
-        const dx = r.left + r.width / 2 + start.shift - size.vw / 2;
-        const dy = r.top + r.height / 2 - size.vh / 2;
         const fw = r.width / s; // frame width in the box's own px
         const left = b.w / 2 - start.shift / s - fw / 2;
         const right = b.w / 2 + start.shift / s - fw / 2;
         const radius = 12; // rounded-xl
         gsap.from(boxes.current[i], {
-          x: dx,
-          y: dy,
           scale: s,
           duration: 0.65,
           ease: "power3.out",
