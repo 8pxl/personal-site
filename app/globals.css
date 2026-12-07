@@ -1,13 +1,11 @@
 @import "tailwindcss";
 
-/* v2 palette: bg-bg, text-fg, text-accent, etc. v1 redefines --color-white
-   on .v1 for its own cream, so overriding Tailwind's white here is safe.
+/* v2 palette: bg-bg, text-fg, text-accent, etc. v1 uses none of these names.
    static: always emit the variables, since v2.css reads them directly. */
 @theme static {
   --color-accent: #502DFF;
-  --color-bg: #FEF1DF;
+  --color-bg: #FFF8F1;
   --color-fg: #1B1917;
-  --color-white: #FFF8F1;
 }
 
 /* rehype-pretty-code / shiki token coloring (project write-ups in content/) */

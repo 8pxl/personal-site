@@ -27,6 +27,7 @@ export default function Intro() {
           if (e.animationName === "intro-out") setShow(false);
         }}
       >
+        <div className="intro-floor" />
         <div className="intro-ball" />
         <div className="intro-burst" />
       </div>
