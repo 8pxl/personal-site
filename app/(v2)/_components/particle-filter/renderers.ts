@@ -62,15 +62,6 @@ function drawDots(ctx: CanvasRenderingContext2D, s: Scene, color: string, radius
   }
 }
 
-function estimateDot(ctx: CanvasRenderingContext2D, s: Scene, radius: number) {
-  if (!s.present) return;
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = s.accent;
-  ctx.beginPath();
-  ctx.arc(s.mean.x, s.mean.y, radius, 0, Math.PI * 2);
-  ctx.fill();
-}
-
 // Density cap: at most `cap` particles drawn per `cell` x `cell` px square,
 // so a converged cloud isn't 1500 dots stacked into a blob. Particles drawn
 // last frame get first claim on their cell, so the drawn set doesn't flicker
@@ -115,7 +106,7 @@ class DensityCap {
 // drawn particle is within `radius`, so the dots spread out evenly (blue
 // noise) instead of clumping and leaving gaps like a random sprinkle.
 // Minimum distance between drawn dots in the "Even" renderers.
-const EVEN_SPACING = 12; // px
+const EVEN_SPACING = 7; // px
 
 class PoissonThin {
   private grid = new Int32Array(0);
@@ -278,7 +269,6 @@ const trails: Renderer = {
     layer.globalAlpha = 0.35;
     drawDots(layer, s, s.fg, 1.2, trailsCap.update(s));
     trailsLayer.end(ctx, s);
-    estimateDot(ctx, s, 3);
   },
 };
 
@@ -314,16 +304,18 @@ const halftone: Renderer = {
   draw(ctx, s) {
     ctx.clearRect(0, 0, s.vw, s.vh);
     drawHalftone(ctx, s, 0.85);
-    estimateDot(ctx, s, 3);
   },
 };
 
 // 2. Fade when confident: trails at full strength while the filter is
 //    searching (wide cloud), fading almost away once it has converged.
 let fadeShown = 1;
+// Hidden once the cloud is under ~60px rms (locked on reads ~30-50px), fully
+// visible from ~200px (searching).
+const FADE_HIDDEN_BELOW = 60;
+const FADE_FULL_ABOVE = 200;
 function confidenceFade(s: Scene) {
-  // ~22px rms when locked on, hundreds when lost.
-  const target = 0.08 + 0.92 * smoothstep(30, 140, spread(s));
+  const target = smoothstep(FADE_HIDDEN_BELOW, FADE_FULL_ABOVE, spread(s));
   fadeShown += (target - fadeShown) * ease(s.dt, 0.35);
   return fadeShown;
 }
@@ -337,7 +329,6 @@ const fade: Renderer = {
     layer.globalAlpha = 0.35 * confidenceFade(s);
     drawDots(layer, s, s.fg, 1.2, fadeCap.update(s));
     fadeLayer.end(ctx, s);
-    estimateDot(ctx, s, 3);
   },
 };
 
@@ -362,7 +353,6 @@ const halo: Renderer = {
       layer.drawImage(sprite, s.x[i] - r, s.y[i] - r, r * 2, r * 2);
     }
     haloLayer.end(ctx, s);
-    estimateDot(ctx, s, 3);
   },
 };
 
@@ -378,7 +368,6 @@ const even: Renderer = {
     layer.globalAlpha = 0.4;
     drawDots(layer, s, s.fg, 1.2, evenThin.update(s));
     evenLayer.end(ctx, s);
-    estimateDot(ctx, s, 3);
   },
 };
 
@@ -439,7 +428,6 @@ const contour: Renderer = {
   draw(ctx, s) {
     ctx.clearRect(0, 0, s.vw, s.vh);
     drawContours(ctx, s);
-    estimateDot(ctx, s, 3);
   },
 };
 
@@ -456,7 +444,6 @@ const tight: Renderer = {
     layer.globalAlpha = 0.35;
     drawDots(layer, s, s.fg, 1.2, tightCap.update(s));
     tightLayer.end(ctx, s);
-    estimateDot(ctx, s, 3);
   },
 };
 
@@ -468,7 +455,6 @@ const halftoneFade: Renderer = {
   draw(ctx, s) {
     ctx.clearRect(0, 0, s.vw, s.vh);
     drawHalftone(ctx, s, 0.85 * Math.max(0.25, confidenceFade(s)));
-    estimateDot(ctx, s, 3);
   },
 };
 
@@ -482,7 +468,6 @@ const ink: Renderer = {
   draw(ctx, s) {
     ctx.clearRect(0, 0, s.vw, s.vh);
     drawHalftone(ctx, s, 0.85, inkField);
-    estimateDot(ctx, s, 3);
   },
 };
 
@@ -498,7 +483,6 @@ const echo: Renderer = {
     // Redrawn every frame into a fading layer, so it settles near ~85%.
     drawHalftone(layer, s, 0.25, echoField);
     echoLayer.end(ctx, s);
-    estimateDot(ctx, s, 3);
   },
 };
 
@@ -514,7 +498,6 @@ const gridTrails: Renderer = {
     const layer = gridTrailsLayer.begin(ctx, s);
     drawHalftone(layer, s, 0.35, gridTrailsField);
     gridTrailsLayer.end(ctx, s);
-    estimateDot(ctx, s, 3);
   },
 };
 
@@ -543,7 +526,6 @@ const fadeSized: Renderer = {
       layer.drawImage(sprite, s.x[i] - r, s.y[i] - r, r * 2, r * 2);
     }
     fadeSizedLayer.end(ctx, s);
-    estimateDot(ctx, s, 3);
   },
 };
 
@@ -561,7 +543,6 @@ const evenFadeContour: Renderer = {
     drawDots(layer, s, s.fg, 1.2, efcThin.update(s));
     efcLayer.end(ctx, s);
     drawContours(ctx, s);
-    estimateDot(ctx, s, 3);
   },
 };
 
@@ -574,7 +555,6 @@ const halftoneContour: Renderer = {
     ctx.clearRect(0, 0, s.vw, s.vh);
     drawHalftone(ctx, s, 0.45);
     drawContours(ctx, s);
-    estimateDot(ctx, s, 3);
   },
 };
 
