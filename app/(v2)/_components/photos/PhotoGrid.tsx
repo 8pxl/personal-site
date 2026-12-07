@@ -411,6 +411,14 @@ export default function PhotoGrid({
 
     const p = pan.current!;
     let dragging = false;
+    // Fingers move the grid 1:1 (drag and pinch): easing behind a finger
+    // reads as the grid slipping out from under it. A mouse drag keeps a
+    // touch of easing.
+    let touchDrag = false;
+    // After a throw, the glide eases out over THROW, so it starts at the
+    // speed the drag let go at (an exponential ease's starting speed is
+    // distance / time constant, and the distance is velocity * THROW).
+    let glide = false;
     let raf = 0,
       prev = 0;
     const tick = (now: number) => {
@@ -424,8 +432,12 @@ export default function PhotoGrid({
       if (reduce) {
         p.x = p.tx;
         p.y = p.ty;
+      } else if ((dragging && touchDrag) || pinch) {
+        p.x = p.tx;
+        p.y = p.ty;
       } else {
-        const k = 1 - Math.exp(-dt / (dragging ? DRAG_TAU : FOLLOW_TAU));
+        const tau = dragging ? DRAG_TAU : glide ? THROW : FOLLOW_TAU;
+        const k = 1 - Math.exp(-dt / tau);
         p.x += (p.tx - p.x) * k;
         p.y += (p.ty - p.y) * k;
       }
@@ -482,6 +494,7 @@ export default function PhotoGrid({
     const zoomTo = (z: number, fx: number, fy: number, instant = false) => {
       if (focusedRef.current !== null) return;
       const [lo, hi] = zoomRange();
+      glide = false;
       if (p.z !== p.tz) setZoom(p.tz); // finish the last step at its focus
       p.fx = fx;
       p.fy = fy;
@@ -517,6 +530,8 @@ export default function PhotoGrid({
         return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       root.setPointerCapture(e.pointerId);
+      touchDrag = e.pointerType !== "mouse";
+      glide = false;
       if (pointers.size === 2) {
         const s0 = pinchState();
         pinch = { d: s0.d, z: p.tz, mx: s0.mx, my: s0.my };
@@ -589,6 +604,7 @@ export default function PhotoGrid({
         const v = releaseVelocity(samples);
         p.tx -= v.x * THROW;
         p.ty -= v.y * THROW;
+        glide = true;
       }
       down = null;
       pressed = null;
@@ -600,6 +616,7 @@ export default function PhotoGrid({
       e.preventDefault();
       e.stopPropagation();
       if (focusedRef.current !== null) return;
+      glide = false;
       const k = e.deltaMode === 1 ? 16 : 1;
       // Ctrl + wheel zooms: that's also what a trackpad pinch sends (Chrome,
       // Firefox, Edge). Small deltas are a pinch, followed 1:1; a mouse
@@ -649,6 +666,7 @@ export default function PhotoGrid({
       const m = moves[e.key];
       if (!m || focusedRef.current !== null) return;
       e.preventDefault();
+      glide = false;
       p.tx += m[0];
       p.ty += m[1];
       wake();
@@ -672,7 +690,10 @@ export default function PhotoGrid({
       if (performance.now() >= hoverAfter.current) delete root.dataset.settling;
     };
     // Safari's trackpad pinch: gesture events (scale is relative to the
-    // start of the gesture), not ctrl + wheel.
+    // start of the gesture), not ctrl + wheel. iOS Safari sends them for a
+    // two-finger touch pinch too, which the pointers above already handle:
+    // with fingers down they're only prevented (no page zoom), or the two
+    // would zoom around different points every move and jitter.
     type Gesture = Event & { scale: number; clientX: number; clientY: number };
     let gestureZ = 1;
     const onGestureStart = (e: Event) => {
@@ -681,6 +702,7 @@ export default function PhotoGrid({
     };
     const onGestureChange = (e: Event) => {
       e.preventDefault();
+      if (pointers.size) return;
       const g = e as Gesture;
       zoomTo(gestureZ * g.scale, g.clientX, g.clientY, true);
     };
