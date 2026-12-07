@@ -318,7 +318,12 @@ export default function PhotoCarousel() {
             type="button"
             aria-label={`photo ${i + 1} of ${photos.length}: open the grid`}
             onClick={(e) => open(i, e.detail === 0)}
-            onFocus={() => bringIntoView.current(i)}
+            // Keyboard focus only: a mouse click focuses the button too, and
+            // sliding the clicked photo to the middle as the grid opens over
+            // it looked like a glitch.
+            onFocus={(e) => {
+              if (e.currentTarget.matches(":focus-visible")) bringIntoView.current(i);
+            }}
             className="absolute top-0 left-0 h-full overflow-hidden rounded-xl bg-fg/5 outline-none will-change-transform [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-accent"
             style={{ aspectRatio: `${p.width} / ${p.height * (1 + PARALLAX)}` }}
           >
