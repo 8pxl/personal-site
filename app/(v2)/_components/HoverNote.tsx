@@ -48,7 +48,7 @@ export default function HoverNote({
         role="tooltip"
         data-cloud-cover=""
         className={`pointer-events-none invisible absolute top-full left-0 z-30 mt-3 origin-top-left scale-[0.97] border border-fg/10 bg-surface text-sm text-fg/70 opacity-0 ${
-          image ? "w-80 rounded-2xl p-2 whitespace-normal" : "rounded-xl px-3 py-2 whitespace-nowrap"
+          image ? "w-80 rounded-2xl p-2" : "rounded-xl px-3 py-2 whitespace-nowrap"
         } shadow-[0_12px_32px_rgba(27,25,23,0.16)] transition-[opacity,scale,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-focus-within:visible group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-150 motion-reduce:scale-100`}
       >
         {image ? (
