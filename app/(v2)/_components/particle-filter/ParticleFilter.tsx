@@ -4,9 +4,9 @@ import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { ScrollSmoother } from "gsap/ScrollSmoother";
 import { BEAMS, BEAM_COS, BEAM_SIN, MAX_RANGE, Mcl, World, gauss, type Rect } from "./mcl";
+import type { Renderer } from "./renderers";
 
 const PARTICLES = 1500;
-const DOT = 3; // px
 
 // Odometry noise: the deltas the filter is told are off by ~8% plus jitter.
 const ODO_SCALE_NOISE = 0.08;
@@ -23,7 +23,7 @@ const ODO_BIAS = 6; // px/s, spread of the odometry's velocity bias
 const ODO_BIAS_TAU = 8; // s
 // Drawn dots trail their particles by this time constant, so resampling and
 // injection read as particles flowing rather than teleporting.
-const GLIDE_TAU = 0.08; // s
+const GLIDE_TAU = 0.12; // s
 
 // One step of an Ornstein-Uhlenbeck process: a value that wanders randomly
 // but is pulled back toward zero, with spread `sigma` and memory `tau`.
@@ -51,8 +51,15 @@ function collectTextRects(root: Element | null): Rect[] {
 }
 
 // Live particle filter tracking the mouse: a fixed canvas over the page.
-export default function ParticleFilter() {
+export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // Swappable without restarting the filter.
+  const rendererRef = useRef(renderer);
+  const redrawRef = useRef(() => {});
+  useEffect(() => {
+    rendererRef.current = renderer;
+    redrawRef.current();
+  }, [renderer]);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -62,6 +69,7 @@ export default function ParticleFilter() {
 
     const styles = getComputedStyle(canvas);
     const fg = styles.getPropertyValue("--color-fg").trim() || "#1B1917";
+    const bg = styles.getPropertyValue("--color-bg").trim() || "#FFF8F1";
     const accent = styles.getPropertyValue("--color-accent").trim() || "#502DFF";
     const root = document.getElementById("smooth-content");
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -85,6 +93,7 @@ export default function ParticleFilter() {
     let scattered = false;
     let settled = true; // drawn dots have caught up with the particles
     let moved = false; // pointer moved since the last filter step
+    let lastActivity = 0; // for renderers that keep fading after settling
     // Hold off while the intro covers the page, so the filter doesn't
     // converge out of sight; it starts from a uniform spread on reveal.
     const intro = document.querySelector(".intro");
@@ -108,34 +117,17 @@ export default function ParticleFilter() {
       mapDirty = true;
     };
 
-    const draw = () => {
+    const draw = (dt: number) => {
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      rendererRef.current.draw(ctx, {
+        vw, vh, dt, n: PARTICLES, x: drawX, y: drawY,
+        mean: mcl.mean, cov: mcl.cov, present, fg, bg, accent,
+      });
+    };
+    redrawRef.current = () => {
       ctx.clearRect(0, 0, vw, vh);
-
-      // Particles: one path, one fill.
-      ctx.fillStyle = fg;
-      ctx.beginPath();
-      for (let i = 0; i < PARTICLES; i++) ctx.rect(drawX[i] - DOT / 2, drawY[i] - DOT / 2, DOT, DOT);
-      ctx.fill();
-
-      if (!present) return;
-
-      // Estimate: weighted mean, with its 2-sigma covariance ellipse.
-      const { mean, cov } = mcl;
-      const tr = cov.xx + cov.yy;
-      const disc = Math.sqrt(Math.max(0, ((cov.xx - cov.yy) / 2) ** 2 + cov.xy ** 2));
-      const l1 = tr / 2 + disc, l2 = Math.max(0, tr / 2 - disc);
-      const angle = 0.5 * Math.atan2(2 * cov.xy, cov.xx - cov.yy);
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(mean.x, mean.y, Math.max(2, 2 * Math.sqrt(l1)), Math.max(2, 2 * Math.sqrt(l2)), angle, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(mean.x - 6, mean.y);
-      ctx.lineTo(mean.x + 6, mean.y);
-      ctx.moveTo(mean.x, mean.y - 6);
-      ctx.lineTo(mean.x, mean.y + 6);
-      ctx.stroke();
+      settled = false;
     };
 
     // Moves the drawn dots toward the particles; returns whether they've
@@ -168,7 +160,10 @@ export default function ParticleFilter() {
         mapDirty = true;
       }
       const step = present && (moved || mapDirty);
-      if (!step && scattered && settled) return;
+      const now = performance.now();
+      if (step || !settled) lastActivity = now;
+      const lingering = now - lastActivity < (rendererRef.current.lingerMs ?? 0);
+      if (!step && scattered && settled && !lingering) return;
 
       if (mapDirty) {
         world.build(vw, vh, collectTextRects(root));
@@ -215,7 +210,7 @@ export default function ParticleFilter() {
       }
 
       settled = glide(dt);
-      draw();
+      draw(dt);
     };
 
     const onMove = (e: PointerEvent) => {
@@ -243,6 +238,7 @@ export default function ParticleFilter() {
     gsap.ticker.add(tick);
 
     return () => {
+      redrawRef.current = () => {};
       gsap.ticker.remove(tick);
       ro.disconnect();
       window.removeEventListener("resize", resize);
