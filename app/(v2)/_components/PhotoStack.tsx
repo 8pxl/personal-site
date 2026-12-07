@@ -5,8 +5,8 @@ import { gsap } from "gsap";
 import { useEffect, useRef } from "react";
 
 // A messy pile of photo prints.
-// - Click (or Enter / Space): the top print slides off and tucks under the
-//   pile; the rest move up a place.
+// - Click (or Enter / Space): the top print slides off, alternately to the
+//   right and left, and tucks under the pile; the rest move up a place.
 // - Drag the top print: it follows the pointer 1:1 (direct transform writes,
 //   no React state per move). Released past ~100px, or flicked faster than
 //   ~700px/s, it carries on the way it was thrown, then tucks under the pile;
@@ -74,7 +74,15 @@ export default function PhotoStack() {
     };
 
     // Top print to the bottom. `dir` is the direction it leaves in.
-    const cycle = (dir = { x: 1, y: -0.25 }) => {
+    // Clicks send the top print out alternately to the right and the left.
+    let clickSide = 1;
+    const clickDir = () => {
+      const dir = { x: clickSide, y: -0.25 };
+      clickSide = -clickSide;
+      return dir;
+    };
+
+    const cycle = (dir: { x: number; y: number }) => {
       const top = order.current[TOP];
       order.current = [top, ...order.current.slice(0, TOP)];
       const el = cards[top]!;
@@ -102,7 +110,7 @@ export default function PhotoStack() {
         .call(() => { el.style.zIndex = "0"; })
         .to(el, { ...pose(0), ...SETTLE });
     };
-    cycleRef.current = () => cycle();
+    cycleRef.current = () => cycle(clickDir());
 
     // Initial pile.
     order.current.forEach((card, slot) => {
@@ -147,7 +155,7 @@ export default function PhotoStack() {
       const dist = Math.hypot(dx, dy), speed = Math.hypot(vx, vy);
       drag = null;
       if (dist < CLICK_SLOP) {
-        cycle();
+        cycle(clickDir());
       } else if (dist > THROW_DISTANCE || speed > THROW_SPEED) {
         // Leave the way it was thrown (or dragged, for a slow pull).
         cycle(speed > 300 ? { x: vx, y: vy } : { x: dx, y: dy });
