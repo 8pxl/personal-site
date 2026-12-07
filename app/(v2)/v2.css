@@ -71,4 +71,8 @@ html:has(.v2) body {
   html:has(.v2) .v2-pan button {
     cursor: pointer !important;
   }
+  html:has(.v2) .v2-pan .v2-zoom-out,
+  html:has(.v2) .v2-pan .v2-zoom-out * {
+    cursor: zoom-out !important;
+  }
 }
