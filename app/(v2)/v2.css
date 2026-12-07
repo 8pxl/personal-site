@@ -1,36 +1,8 @@
 /* The page colour lives on <html> (not just the page) so overscroll and any
    area past the content show it too. Scoped with :has() so it only applies
-   while a v2 page is mounted. <body> stays transparent: the particle canvas
-   sits behind the page content (negative z-index), between the two. */
-html:has(.v2) {
+   while a v2 page is mounted. */
+html:has(.v2),
+html:has(.v2) body {
   background: var(--color-bg);
   color: var(--color-fg);
-}
-
-html:has(.v2) body {
-  background: transparent;
-}
-
-/* A soft halo behind a block of text: whatever is behind it (the particle
-   cloud, its trails and rings) is faded toward the page colour, so the text
-   stays legible and the cloud seems to pass underneath. Feathered on all
-   sides by two intersected gradient masks so it never reads as a box. */
-.text-halo {
-  position: relative;
-  isolation: isolate;
-}
-
-.text-halo::before {
-  content: "";
-  position: absolute;
-  inset: -14px -20px;
-  z-index: -1;
-  pointer-events: none;
-  background: color-mix(in srgb, var(--color-bg) 55%, transparent);
-  --feather-x: linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 20px), transparent);
-  --feather-y: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 14px), transparent);
-  -webkit-mask-image: var(--feather-x), var(--feather-y);
-  -webkit-mask-composite: source-in;
-  mask-image: var(--feather-x), var(--feather-y);
-  mask-composite: intersect;
 }

@@ -121,7 +121,7 @@ export default function ParticleFilter() {
     const draw = (dt: number) => {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
-      drawCloud(ctx, { vw, vh, dt, n: PARTICLES, x: drawX, y: drawY, cov: mcl.cov, fg });
+      drawCloud(ctx, { vw, vh, dt, n: PARTICLES, x: drawX, y: drawY, cov: mcl.cov, fg, text: world.rects });
     };
 
     // Moves the drawn dots toward the particles; returns whether they've
@@ -266,7 +266,7 @@ export default function ParticleFilter() {
     };
   }, []);
 
-  // Behind the page content: text (with its .text-halo) sits on top of the
-  // cloud.
-  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed top-0 left-0 -z-10" />;
+  // Above the whole page, so the cloud shows over photos and video; it's
+  // partly erased behind text (see knockOutText in draw.ts).
+  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed top-0 left-0 z-10" />;
 }
