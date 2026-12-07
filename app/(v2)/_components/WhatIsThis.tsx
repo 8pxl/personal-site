@@ -26,9 +26,9 @@ export default function WhatIsThis() {
           <span className="text-fg/45">particle filter</span>
         </span>
         <span className="block px-2 pt-1.5 pb-2 text-sm leading-relaxed text-fg/60">
-          a guess at where your cursor is. it never sees your mouse, just noisy movement plus three range sensors
-          bouncing off the text, photos and videos. each dot is a guess; the rings hold half and 90% of them.
-          <span className="mt-2 block">click to scatter it, or leave the window and watch it search.</span>
+          your cursor&apos;s position is estimated with monte carlo localization. each particle represents a guess
+          at the possible location of the mouse, watch the guesses converge as you move the mouse around! click to
+          re-scatter particles
         </span>
       </span>
     </span>
