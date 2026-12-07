@@ -36,13 +36,23 @@ export default function HoverNote({
   return (
     <span className="group relative inline-block">
       {href && /^https?:/.test(href) ? (
-        <a href={href} target="_blank" rel="noreferrer" aria-describedby={id} className="outline-none">
+        // With a favicon badge, like PreviewLink: the badge marks it as a
+        // link, so it's only underlined on hover or focus.
+        <a href={href} target="_blank" rel="noreferrer" aria-describedby={id} className="group/link outline-none">
           {icon && (
             <>
               <Badge icon={icon} iconBg="#fff" iconScale={iconScale} />{" "}
             </>
           )}
-          <span className={linkClass}>{children}</span>
+          <span
+            className={
+              icon
+                ? "decoration-fg/30 underline-offset-4 group-hover/link:underline group-focus-visible/link:underline"
+                : linkClass
+            }
+          >
+            {children}
+          </span>
         </a>
       ) : href ? (
         <Link
