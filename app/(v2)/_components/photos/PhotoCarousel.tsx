@@ -2,7 +2,11 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
 import PhotoGrid, { type GridStart } from "./PhotoGrid";
+import { HEADING_SCROLL } from "../work/WorkHeader";
 import { PARALLAX, PHOTO_SIZES, mod, photos, pushSample, releaseVelocity } from "./shared";
 
 const GAP = 12; // px between frames
@@ -11,6 +15,8 @@ const FOLLOW_TAU = 0.1; // s: how fast the strip catches up with its target
 const DRAG_TAU = 0.035; // s: tighter while a finger/mouse is on it
 const THROW = 0.3; // s of release velocity carried on as a glide
 const SQUEEZE = 0.05; // frames shrink by up to 5% while moving fast
+// The photo the strip starts on, lined up with the column's left edge.
+const FIRST = Math.max(0, photos.findIndex((p) => p.src.endsWith("/DSC03696.jpg")));
 
 // A strip of every photo, within the page column, that loops forever (each frame is
 // placed modulo the strip's length, so there are no ends).
@@ -21,6 +27,8 @@ const SQUEEZE = 0.05; // frames shrink by up to 5% while moving fast
 //   its full height), and the photo slides against the frame's motion, so
 //   it seems to sit further back than the frame.
 // - While it moves fast the frames shrink a touch, and settle back.
+// - It rises and fades in on the "photos" heading's scroll clock, exactly in
+//   step with it (like the first work video under "things").
 // - Clicking a photo opens the grid (PhotoGrid), the photo growing into
 //   its place there.
 // Frames are sized from the strip's height (CSS) and each photo's aspect
@@ -28,6 +36,7 @@ const SQUEEZE = 0.05; // frames shrink by up to 5% while moving fast
 // screen and something is moving. Reduced motion: no parallax, squeeze,
 // scroll push or glide; dragging still tracks 1:1.
 export default function PhotoCarousel() {
+  const revealRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const frames = useRef<(HTMLButtonElement | null)[]>([]);
   const inners = useRef<(HTMLDivElement | null)[]>([]);
@@ -51,6 +60,7 @@ export default function PhotoCarousel() {
     let target = 0, current = 0, last = 0, squeeze = 0;
     let dirty = true;
     let dragging = false;
+    let first = true;
 
     const layout = () => {
       vw = track.clientWidth;
@@ -64,6 +74,10 @@ export default function PhotoCarousel() {
       });
       total = x;
       buffer = Math.max(...widths) + GAP;
+      if (first) {
+        target = current = last = starts[FIRST];
+        first = false;
+      }
       dirty = true;
     };
 
@@ -238,6 +252,26 @@ export default function PhotoCarousel() {
     };
   }, []);
 
+  useGSAP(() => {
+    gsap.registerPlugin(ScrollTrigger);
+    const mm = gsap.matchMedia();
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
+      gsap.from(revealRef.current, {
+        scrollTrigger: {
+          trigger: "#photos",
+          start: HEADING_SCROLL.start,
+          end: `+=${HEADING_SCROLL.distance}`,
+          scrub: true,
+          invalidateOnRefresh: true,
+        },
+        autoAlpha: 0,
+        y: HEADING_SCROLL.y,
+        ease: HEADING_SCROLL.ease,
+      });
+    });
+    return () => mm.revert();
+  });
+
   // Restart the loop when the grid closes.
   useEffect(() => {
     if (!grid) resume.current();
@@ -257,7 +291,7 @@ export default function PhotoCarousel() {
   };
 
   return (
-    <>
+    <div ref={revealRef}>
       <div
         ref={trackRef}
         role="region"
@@ -297,6 +331,6 @@ export default function PhotoCarousel() {
           onClose={() => setGrid(null)}
         />
       )}
-    </>
+    </div>
   );
 }
