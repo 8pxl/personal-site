@@ -54,7 +54,7 @@ export default function Home() {
               previewSize={[800, 548]}
               name="Respan"
               domain="respan.ai"
-              description="The best AI gateway with evals and observability built in :)"
+              description="The OSS AI gateway with evals and observability built in :)"
             >
               respan
             </PreviewLink>{" "}
