@@ -25,7 +25,10 @@ export default function Socials() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={label}
-          className={`text-lg text-fg transition-colors duration-200 ease-[ease] outline-none ${hover}`}
+          // Hit area: padded out (and the padding cancelled with negative
+          // margins, so nothing moves) to ~34x42px around the 18px icon.
+          // Sideways it's half the gap, so neighbours meet without overlap.
+          className={`-mx-2 -my-3 inline-flex px-2 py-3 text-lg text-fg transition-colors duration-200 ease-[ease] outline-none ${hover}`}
         >
           <Icon aria-hidden />
         </a>
