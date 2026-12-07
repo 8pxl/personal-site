@@ -32,7 +32,7 @@ export default function Home() {
           <p data-reveal style={reveal(2)}>
             currently studying{" "}
             <HoverNote id="cs-note" note="ai + embedded devices">
-              cs
+              computer science
             </HoverNote>{" "}
             at{" "}
             <PreviewLink
