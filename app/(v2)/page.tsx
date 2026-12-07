@@ -6,6 +6,7 @@ import WorkHeader from "./_components/work/WorkHeader";
 import Socials from "./_components/Socials";
 import PhotoStack from "./_components/PhotoStack";
 import WhatIsThis from "./_components/WhatIsThis";
+import HoverNote from "./_components/HoverNote";
 
 
 // Display face for the name. Self-hosted by next/font at build time.
@@ -29,7 +30,11 @@ export default function Home() {
             takes photos
           </p>
           <p data-reveal style={reveal(2)}>
-            currently studying cs at{" "}
+            currently studying{" "}
+            <HoverNote id="cs-note" note="ai + embedded devices">
+              cs
+            </HoverNote>{" "}
+            at{" "}
             <PreviewLink
               href="https://www.gatech.edu"
               icon="/links/gatech-icon.png"
