@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Peralta } from "next/font/google";
 import PreviewLink from "./_components/PreviewLink";
 import Work from "./_components/work/Work";
@@ -27,7 +28,18 @@ export default function Home() {
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">
           <p data-reveal style={reveal(1)}>
             builds reliably unreliable robots, <s className="text-fg/50">writes</s> wrote code, climbs esoteric rocks, eats scrumptious food,
-            takes pretty photos, etc etc.
+            takes pretty{" "}
+            {/* Opens the photo grid over the page (the intercepted /photos
+                route), like clicking the carousel: no page wipe. */}
+            <Link
+              href="/photos"
+              scroll={false}
+              data-transition-ignore
+              className="underline decoration-fg/30 underline-offset-4 transition-colors hover:decoration-fg"
+            >
+              photos
+            </Link>
+            , etc etc.
           </p>
           <p data-reveal style={reveal(2)}>
             currently studying{" "}
@@ -61,10 +73,36 @@ export default function Home() {
             >
               respan
             </PreviewLink>{" "}
-            (yc w24).
+            (yc w24). i&apos;ll be spending my next summer in costa mesa with{" "}
+            <PreviewLink
+              href="https://www.anduril.com"
+              icon="/links/anduril-icon.png"
+              iconScale={0.95}
+              preview="/links/anduril-og.jpg"
+              previewSize={[800, 420]}
+              name="Anduril"
+              domain="anduril.com"
+              description="defense technology, headquartered in costa mesa"
+            >
+              anduril
+            </PreviewLink>
+            .
           </p>
           <p data-reveal style={reveal(3)}>
-            and even more previously competing in vex robotics, breaking the world record in back-to-back
+            and even more previously competing in{" "}
+            <PreviewLink
+              href="https://www.vexrobotics.com"
+              icon="/links/vex-icon.png"
+              iconScale={1}
+              preview="/links/vex-robot.jpg"
+              previewSize={[800, 450]}
+              name="VEX Robotics"
+              domain="vexrobotics.com"
+              description="the world's largest robotics competition. this is 2496Y"
+            >
+              vex robotics
+            </PreviewLink>
+            , breaking the world record in back-to-back
             seasons, ranking #1 globally.
           </p>
           {/* Only where the filter runs: a mouse that can hover. */}
