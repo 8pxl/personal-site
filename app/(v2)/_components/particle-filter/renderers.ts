@@ -316,7 +316,8 @@ const FADE_HIDDEN_BELOW = 60;
 const FADE_FULL_ABOVE = 200;
 function confidenceFade(s: Scene) {
   const target = smoothstep(FADE_HIDDEN_BELOW, FADE_FULL_ABOVE, spread(s));
-  fadeShown += (target - fadeShown) * ease(s.dt, 0.35);
+  // Reappear instantly (e.g. on a click's rescatter); fade out gently.
+  fadeShown = target > fadeShown ? target : fadeShown + (target - fadeShown) * ease(s.dt, 0.35);
   return fadeShown;
 }
 const fadeLayer = new TrailLayer(0.12);

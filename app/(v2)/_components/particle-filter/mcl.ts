@@ -161,8 +161,14 @@ export class Mcl {
       this.vy[i] = gauss() * this.errSigma;
     }
     this.w.fill(1 / this.n);
+    // Spread of a uniform distribution, so anything reading the estimate
+    // (e.g. fading by confidence) sees "lost" right away, before the next
+    // update.
     this.mean.x = width / 2;
     this.mean.y = height / 2;
+    this.cov.xx = (width * width) / 12;
+    this.cov.yy = (height * height) / 12;
+    this.cov.xy = 0;
   }
 
   // Motion update over dt seconds: the (noisy, biased) odometry delta plus
