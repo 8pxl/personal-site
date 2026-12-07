@@ -154,7 +154,7 @@ const logLikelihood = (reading: number, expected: number) => {
 // even while the cursor is still, and the readings pull it back in. Its
 // resting width is where the two balance, roughly sqrt(process x sensor
 // noise), so the cloud keeps breathing instead of collapsing to a point.
-const ERR_SIGMA = 45; // px/s: spread of the error velocity
+const ERR_SIGMA = 15; // px/s: spread of the error velocity (sets how tight the cloud rests: ~12-15px rms)
 const ERR_TAU = 0.8; // s: how long an error velocity persists
 // Readings arrive every frame and aren't independent (sensor bias drifts
 // slowly), so each frame's log-likelihood is tempered. Sets the pace: at 0.03
