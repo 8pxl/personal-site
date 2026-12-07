@@ -51,18 +51,30 @@ export default function ScrollWrapper({ fixed, moving }: scrollWrapperProps) {
   // The ScrollSmoother lives for the whole app session. It is NOT recreated on
   // navigation or resize: ScrollTrigger already refreshes itself on resize, and
   // the smooth value is adjusted in place via smoother.smooth() below.
+  //
+  // Touch-first devices (phones, tablets) get no ScrollSmoother at all, just
+  // native scrolling: there it would take over touch scrolling
+  // (normalizeScroll) and move the page by transform on every scroll event,
+  // which lags behind momentum scrolling and jitters. ScrollTrigger works
+  // the same on native scroll, so scroll-scrubbed animations still run.
   useLayoutEffect(() => {
     gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
+    // Mobile browsers resize the viewport as the address bar shows and hides;
+    // refreshing every trigger on that makes scrubbed animations jump.
+    ScrollTrigger.config({ ignoreMobileResize: true });
 
     ScrollSmoother.get()?.kill();
-    const smoother = ScrollSmoother.create({
-      smooth: window.innerWidth < 650 ? 0 : 1,
-      effects: false,
-      normalizeScroll: true,
-    });
+    const touch = window.matchMedia("(hover: none), (pointer: coarse)").matches;
+    const smoother = touch
+      ? null
+      : ScrollSmoother.create({
+          smooth: window.innerWidth < 650 ? 0 : 1,
+          effects: false,
+          normalizeScroll: true,
+        });
 
     const mq = window.matchMedia("(max-width: 649px)");
-    const applySmooth = () => smoother.smooth(mq.matches ? 0 : 1);
+    const applySmooth = () => smoother?.smooth(mq.matches ? 0 : 1);
     applySmooth();
     mq.addEventListener("change", applySmooth);
 
@@ -84,7 +96,7 @@ export default function ScrollWrapper({ fixed, moving }: scrollWrapperProps) {
       window.clearTimeout(recalTimer);
       recalTimer = window.setTimeout(() => {
         if (content && content.offsetHeight === refreshedHeight) return;
-        syncEffects(smoother);
+        if (smoother) syncEffects(smoother);
         ScrollTrigger.refresh();
       }, 150);
     };
@@ -96,7 +108,7 @@ export default function ScrollWrapper({ fixed, moving }: scrollWrapperProps) {
       ScrollTrigger.removeEventListener("refresh", onRefresh);
       window.clearTimeout(recalTimer);
       mq.removeEventListener("change", applySmooth);
-      smoother.kill();
+      smoother?.kill();
     };
   }, []);
 
@@ -113,8 +125,10 @@ export default function ScrollWrapper({ fixed, moving }: scrollWrapperProps) {
     // but only for wipe navigations (stage is "leaving" when this commit runs
     // mid-transition). Initial load, refresh, and browser back/forward all
     // arrive with stage "none" and keep the browser's scroll restoration.
-    if (smoother && stageRef.current !== "none") {
-      smoother.scrollTo(0, false);
+    // (Native scroll when there's no smoother: touch devices.)
+    if (stageRef.current !== "none") {
+      if (smoother) smoother.scrollTo(0, false);
+      else window.scrollTo(0, 0);
     }
 
     // Hook up parallax effects for the new page's data-speed elements. Deferred
@@ -128,11 +142,14 @@ export default function ScrollWrapper({ fixed, moving }: scrollWrapperProps) {
       if (smoother) syncEffects(smoother);
       ScrollTrigger.refresh();
       const saved = savedScroll.get(pathname);
-      if (smoother && saved) smoother.scrollTo(saved, false);
+      if (saved) {
+        if (smoother) smoother.scrollTo(saved, false);
+        else window.scrollTo(0, saved);
+      }
     });
     return () => {
       // Runs as the next route commits, before anything resets the scroll.
-      if (smoother) savedScroll.set(pathname, smoother.scrollTop());
+      savedScroll.set(pathname, smoother ? smoother.scrollTop() : window.scrollY);
       window.cancelAnimationFrame(rafId);
     };
   }, { dependencies: [pathname], revertOnUpdate: true })
