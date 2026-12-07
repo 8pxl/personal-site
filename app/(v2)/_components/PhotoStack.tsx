@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { gsap } from "gsap";
 import { useEffect, useRef } from "react";
+import { whenRevealed } from "./introGate";
 
 // A messy pile of photo prints.
 // - Click (or Enter / Space): the top print slides off, alternately to the
@@ -112,10 +113,36 @@ export default function PhotoStack() {
     };
     cycleRef.current = () => cycle(clickDir());
 
-    // Initial pile.
+    // Initial pile, dealt in when the page is revealed: bottom print first,
+    // ~140ms apart, each tossed from above and alternately left / right,
+    // over-rotated, and spinning down to its resting tilt with a small
+    // overshoot as it lands. Prints start hidden in CSS (opacity-0), so the
+    // pile doesn't flash before this. Reduced motion: a fade.
     order.current.forEach((card, slot) => {
       cards[card]!.style.zIndex = String(slot);
       gsap.set(cards[card], pose(slot));
+    });
+    let deal: gsap.core.Timeline | null = null;
+    const stopDeal = whenRevealed(() => {
+      deal = gsap.timeline();
+      order.current.forEach((card, slot) => {
+        const el = cards[card]!;
+        const at = slot * 0.14;
+        if (reduce) {
+          deal!.to(el, { opacity: 1, duration: 0.3, ease: "power1.out" }, at);
+          return;
+        }
+        const side = slot % 2 === 0 ? -1 : 1;
+        const rest = pose(slot);
+        deal!
+          .fromTo(
+            el,
+            { x: rest.x + side * 90, y: rest.y - 120, rotation: rest.rotation + side * 28, scale: 1.08 },
+            { ...rest, duration: 0.65, ease: "back.out(1.4)" },
+            at
+          )
+          .fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "none" }, at);
+      });
     });
 
     // ---- dragging the top print ----
@@ -126,6 +153,7 @@ export default function PhotoStack() {
       const el = cards[order.current[TOP]]!;
       if (!el.contains(e.target as Node) || e.button !== 0) return;
       gsap.killTweensOf(el);
+      gsap.set(el, { opacity: 1 }); // grabbed mid-deal: don't leave it half faded
       el.setPointerCapture(e.pointerId);
       drag = {
         el,
@@ -189,12 +217,14 @@ export default function PhotoStack() {
       root.removeEventListener("pointercancel", onUp);
       root.removeEventListener("pointerenter", onEnter);
       root.removeEventListener("pointerleave", onLeave);
+      stopDeal();
+      deal?.kill();
       gsap.killTweensOf(cards);
     };
   }, []);
 
   return (
-    <section data-reveal aria-label="Photos of me" className="mt-24 flex justify-center">
+    <section aria-label="Photos of me" className="mt-24 flex justify-center">
       <div
         ref={rootRef}
         // The pile's resting footprint is an obstacle for the particle
@@ -217,7 +247,7 @@ export default function PhotoStack() {
           <div
             key={p.src}
             ref={(el) => { cardRefs.current[i] = el; }}
-            className="absolute inset-0 bg-white p-2 pb-2.5 shadow-[0_1px_2px_rgba(27,25,23,0.12),0_10px_28px_rgba(27,25,23,0.16)] will-change-transform"
+            className="absolute inset-0 bg-white p-2 pb-2.5 opacity-0 shadow-[0_1px_2px_rgba(27,25,23,0.12),0_10px_28px_rgba(27,25,23,0.16)] will-change-transform"
           >
             <div className="relative h-full overflow-hidden">
               <Image
