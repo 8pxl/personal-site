@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { useEffect, useRef } from "react";
-import { SmoothCorners } from "@lisse/react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -10,9 +9,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { photoName, setPendingStart } from "./store";
 import { HEADING_SCROLL } from "../work/WorkHeader";
 import { PARALLAX, PHOTO_SIZES, mod, photos, pushSample, releaseVelocity } from "./shared";
-import { SMOOTHING } from "../Squircle";
-
-const CORNERS = { radius: 12, smoothing: SMOOTHING };
 
 const GAP = 12; // px between frames
 const SCROLL_PUSH = 0.5; // carousel px per px of page scroll
@@ -305,54 +301,44 @@ export default function PhotoCarousel() {
 
   return (
     <div ref={revealRef}>
-      {/* Squircle corners (lisse's clip-path, see Squircle.tsx) on the track
-          and each photo; the clip also keeps the moving photos inside. */}
-      <SmoothCorners asChild autoEffects={false} corners={CORNERS}>
-        <div
-          ref={trackRef}
-          role="region"
-          aria-roledescription="carousel"
-          aria-label="photos"
-          className="relative h-[220px] w-full touch-pan-y overflow-hidden select-none sm:h-[280px]"
-          style={{ visibility: "hidden" }}
-        >
-          {photos.map((p, i) => (
-            <SmoothCorners key={p.src} asChild autoEffects={false} corners={CORNERS}>
-              <button
-                ref={(el) => {
-                  frames.current[i] = el;
-                }}
-                type="button"
-                aria-label={`photo ${i + 1} of ${photos.length}: open the grid`}
-                onClick={(e) => open(i, e.detail === 0)}
-                // Keyboard focus only: a mouse click focuses the button too, and
-                // sliding the clicked photo to the middle as the grid opens over
-                // it looked like a glitch.
-                onFocus={(e) => {
-                  if (e.currentTarget.matches(":focus-visible")) bringIntoView.current(i);
-                }}
-                className="group/frame absolute top-0 left-0 h-full overflow-hidden bg-fg/5 outline-none will-change-transform [-webkit-tap-highlight-color:transparent]"
-                style={{ aspectRatio: `${p.width} / ${p.height * (1 + PARALLAX)}` }}
-              >
-                <div
-                  ref={(el) => {
-                    inners.current[i] = el;
-                  }}
-                  className="absolute inset-y-0"
-                  style={{ left: `${(-PARALLAX / 2) * 100}%`, width: `${(1 + PARALLAX) * 100}%` }}
-                >
-                  <Image src={p.src} alt="" fill sizes={PHOTO_SIZES} draggable={false} className="v2-carousel-img object-cover" />
-                </div>
-                {/* Focus ring, inside: the squircle clip cuts off anything outside. */}
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 rounded-xl opacity-0 ring-2 ring-accent ring-inset group-focus-visible/frame:opacity-100"
-                />
-              </button>
-            </SmoothCorners>
-          ))}
-        </div>
-      </SmoothCorners>
+      <div
+        ref={trackRef}
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="photos"
+        className="relative h-[220px] w-full touch-pan-y overflow-hidden rounded-xl [clip-path:inset(0_round_0.75rem)] select-none sm:h-[280px]"
+        style={{ visibility: "hidden" }}
+      >
+        {photos.map((p, i) => (
+          <button
+            key={p.src}
+            ref={(el) => {
+              frames.current[i] = el;
+            }}
+            type="button"
+            aria-label={`photo ${i + 1} of ${photos.length}: open the grid`}
+            onClick={(e) => open(i, e.detail === 0)}
+            // Keyboard focus only: a mouse click focuses the button too, and
+            // sliding the clicked photo to the middle as the grid opens over
+            // it looked like a glitch.
+            onFocus={(e) => {
+              if (e.currentTarget.matches(":focus-visible")) bringIntoView.current(i);
+            }}
+            className="absolute top-0 left-0 h-full overflow-hidden rounded-xl bg-fg/5 outline-none will-change-transform [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-accent"
+            style={{ aspectRatio: `${p.width} / ${p.height * (1 + PARALLAX)}` }}
+          >
+            <div
+              ref={(el) => {
+                inners.current[i] = el;
+              }}
+              className="absolute inset-y-0"
+              style={{ left: `${(-PARALLAX / 2) * 100}%`, width: `${(1 + PARALLAX) * 100}%` }}
+            >
+              <Image src={p.src} alt="" fill sizes={PHOTO_SIZES} draggable={false} className="v2-carousel-img object-cover" />
+            </div>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -219,10 +219,3 @@ html:has(.v2) {
     transition-delay: 0s;
   }
 }
-
-/* Squircle borders (Squircle.tsx): lisse draws them as an SVG next to the
-   element, stroked in currentColor. This makes that the theme's fg, so they
-   follow the theme toggle. */
-[data-slot="smooth-corners"] ~ svg[aria-hidden="true"] {
-  color: var(--color-fg);
-}
