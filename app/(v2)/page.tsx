@@ -85,6 +85,10 @@ export default function Home() {
       <section aria-labelledby="photos" className="pb-40">
         <WorkHeader id="photos" title="photos" />
         <PhotoCarousel />
+        <p className="mt-6 max-w-xl text-sm leading-relaxed text-fg/70">
+          mostly taken with sony a6700 and some with my phone. i find the experience of taking a picture more
+          rewarding than looking at the pictures i&apos;ve taken.
+        </p>
       </section>
       <section aria-labelledby="words" className="pb-56">
         <WorkHeader id="words" title="words" />
