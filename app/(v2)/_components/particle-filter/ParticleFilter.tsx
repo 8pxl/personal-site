@@ -170,6 +170,15 @@ export default function ParticleFilter() {
     let arrowBox = { x: 0, y: 0, w: 0, h: 0 };
     const ARROW_TAU = 0.04; // s
     const DOT = 4; // px radius (8px across)
+    // Over something clickable the dot expands into a ring: it grows to
+    // HOVER_R while a white disc grows out from its centre, leaving a RING-
+    // thick black edge. Eased toward its target (~60ms), both ways.
+    const CLICKABLE = "a, button, [role='button'], label, summary, input, select, textarea";
+    const HOVER_R = 11; // px
+    const RING = 3; // px
+    const HOVER_TAU = 0.06; // s
+    let overClickable = false;
+    let hoverT = 0;
 
     const draw = (dt: number) => {
       ctx.clearRect(arrowBox.x, arrowBox.y, arrowBox.w, arrowBox.h);
@@ -189,11 +198,22 @@ export default function ParticleFilter() {
       // alpha at whatever the rings faded to, so reset it first.
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
+      const target = overClickable ? 1 : 0;
+      hoverT = reduceMotion ? target : hoverT + (target - hoverT) * (1 - Math.exp(-dt / HOVER_TAU));
+      if (Math.abs(target - hoverT) < 0.002) hoverT = target;
+      const R = DOT + (HOVER_R - DOT) * hoverT;
       ctx.beginPath();
-      ctx.arc(arrowX, arrowY, DOT, 0, Math.PI * 2);
+      ctx.arc(arrowX, arrowY, R, 0, Math.PI * 2);
       ctx.fillStyle = fg;
       ctx.fill();
-      const r = DOT + 2;
+      const inner = (R - RING) * hoverT;
+      if (inner > 0.2) {
+        ctx.beginPath();
+        ctx.arc(arrowX, arrowY, inner, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+      }
+      const r = R + 2;
       arrowBox = { x: Math.floor(arrowX - r), y: Math.floor(arrowY - r), w: Math.ceil(r * 2) + 1, h: Math.ceil(r * 2) + 1 };
     };
 
@@ -311,6 +331,7 @@ export default function ParticleFilter() {
     const onMove = (e: PointerEvent) => {
       mouseX = e.clientX;
       mouseY = e.clientY;
+      overClickable = !!(e.target as Element | null)?.closest?.(CLICKABLE);
       moved = true;
       lastMoveAt = performance.now();
       if (!present) {
