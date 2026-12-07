@@ -11,7 +11,7 @@ import { useGSAP } from "@gsap/react";
 // constant gap under the heading).
 export const HEADING_SCROLL = {
   start: "top 85%",
-  distance: 360,
+  distance: 220,
   y: 40,
   ease: "none",
 } as const;

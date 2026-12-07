@@ -12,7 +12,7 @@ import { HEADING_SCROLL } from "./WorkHeader";
 const GAP = "0.5rem";
 
 // Scroll (px) between one clip starting to rise and the next.
-const STAGGER = 160;
+const STAGGER = 90;
 
 // The work section: every clip on screen at once in a 2-wide grid, then a
 // two-column section underneath with the titles on the left and the active
