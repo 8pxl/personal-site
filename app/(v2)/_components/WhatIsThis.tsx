@@ -25,15 +25,11 @@ export default function WhatIsThis() {
         <span className="block px-2 pt-1.5 pb-2 text-sm leading-relaxed text-fg/60">
           robots don&apos;t get to know exactly where they are, so neither does your cursor! its position is
           estimated using monte carlo localization.
-          <span className="mt-2 block">(your mouse position is never directly read)</span>
           <span className="mt-2 block">
             each particle represents a guess at the possible location of the mouse (starting with a uniform
             distribution), watch the guesses converge as you move the mouse around.
           </span>
           <span className="mt-2 block">click to re-scatter the particles</span>
-          <span className="mt-2 block">
-            (if the estimate drifts away from where your cursor actually is, re-scattering helps it re-localize)
-          </span>
         </span>
       </span>
     </span>
