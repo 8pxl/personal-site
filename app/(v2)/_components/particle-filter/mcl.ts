@@ -132,6 +132,9 @@ export class Mcl {
   private ny: Float32Array;
   private nvx: Float32Array;
   private nvy: Float32Array;
+  // Tunable at runtime (see ERR_SIGMA and TEMPER above).
+  errSigma = ERR_SIGMA;
+  temper = TEMPER;
   // Weighted mean and covariance of the cloud: the position estimate.
   mean = { x: 0, y: 0 };
   cov = { xx: 0, yy: 0, xy: 0 };
@@ -154,8 +157,8 @@ export class Mcl {
     for (let i = 0; i < this.n; i++) {
       this.x[i] = rand() * width;
       this.y[i] = rand() * height;
-      this.vx[i] = gauss() * ERR_SIGMA;
-      this.vy[i] = gauss() * ERR_SIGMA;
+      this.vx[i] = gauss() * this.errSigma;
+      this.vy[i] = gauss() * this.errSigma;
     }
     this.w.fill(1 / this.n);
     this.mean.x = width / 2;
@@ -166,7 +169,7 @@ export class Mcl {
   // each particle's own drifting error velocity.
   predict(dx: number, dy: number, dt: number, width: number, height: number) {
     const decay = Math.exp(-dt / ERR_TAU);
-    const kick = ERR_SIGMA * Math.sqrt(1 - decay * decay);
+    const kick = this.errSigma * Math.sqrt(1 - decay * decay);
     const { x, y, vx, vy, n } = this;
     for (let i = 0; i < n; i++) {
       vx[i] = vx[i] * decay + gauss() * kick;
@@ -197,7 +200,7 @@ export class Mcl {
     }
 
     let sum = 0;
-    for (let i = 0; i < n; i++) sum += w[i] *= Math.exp((lw[i] - maxL) * TEMPER);
+    for (let i = 0; i < n; i++) sum += w[i] *= Math.exp((lw[i] - maxL) * this.temper);
 
     // Estimate: weighted mean and covariance.
     let mx = 0, my = 0;

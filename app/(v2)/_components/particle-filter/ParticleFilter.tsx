@@ -7,6 +7,11 @@ import { BEAMS, BEAM_COS, BEAM_SIN, MAX_RANGE, Mcl, World, gauss, type Rect } fr
 import type { Renderer } from "./renderers";
 
 const PARTICLES = 1500;
+// The filter's own defaults; a renderer may override them.
+const DEFAULT_TUNING = (() => {
+  const m = new Mcl(1);
+  return { errSigma: m.errSigma, temper: m.temper };
+})();
 
 // Odometry noise: the deltas the filter is told are off by ~8% plus jitter.
 const ODO_SCALE_NOISE = 0.08;
@@ -56,8 +61,14 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
   // Swappable without restarting the filter.
   const rendererRef = useRef(renderer);
   const redrawRef = useRef(() => {});
+  const mclRef = useRef<Mcl | null>(null);
   useEffect(() => {
     rendererRef.current = renderer;
+    const mcl = mclRef.current;
+    if (mcl) {
+      mcl.errSigma = renderer.tuning?.errSigma ?? DEFAULT_TUNING.errSigma;
+      mcl.temper = renderer.tuning?.temper ?? DEFAULT_TUNING.temper;
+    }
     redrawRef.current();
   }, [renderer]);
 
@@ -76,6 +87,9 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
 
     const world = new World();
     const mcl = new Mcl(PARTICLES);
+    mclRef.current = mcl;
+    mcl.errSigma = rendererRef.current.tuning?.errSigma ?? DEFAULT_TUNING.errSigma;
+    mcl.temper = rendererRef.current.tuning?.temper ?? DEFAULT_TUNING.temper;
     const ranges = new Float32Array(BEAMS);
     const valid = new Uint8Array(BEAMS);
     const rangeBias = new Float32Array(BEAMS);
