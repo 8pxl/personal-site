@@ -163,13 +163,13 @@ export default function ParticleFilter() {
       mapDirty = true;
     };
 
-    // The real cursor is hidden (v2.css); this arrow, drawn at the filter's
-    // estimate, stands in for it. Lightly smoothed so it doesn't jitter
-    // with each frame's noise.
+    // The real cursor is hidden (v2.css); a small dot at the centre of the
+    // cloud (the filter's estimate) stands in for it. Lightly smoothed so it
+    // doesn't jitter with each frame's noise.
     let arrowX = NaN, arrowY = NaN;
     let arrowBox = { x: 0, y: 0, w: 0, h: 0 };
     const ARROW_TAU = 0.04; // s
-    const arrow = new Path2D("M0 0 L0 15.5 L4.2 11.6 L7 18 L9.6 16.9 L6.9 10.7 L12 10.7 Z");
+    const DOT = 2.5; // px radius
 
     const draw = (dt: number) => {
       ctx.clearRect(arrowBox.x, arrowBox.y, arrowBox.w, arrowBox.h);
@@ -185,16 +185,16 @@ export default function ParticleFilter() {
       const k = reduceMotion || Number.isNaN(arrowX) ? 1 : 1 - Math.exp(-dt / ARROW_TAU);
       arrowX = Number.isNaN(arrowX) ? mcl.mean.x : arrowX + (mcl.mean.x - arrowX) * k;
       arrowY = Number.isNaN(arrowY) ? mcl.mean.y : arrowY + (mcl.mean.y - arrowY) * k;
-      ctx.save();
-      ctx.translate(arrowX, arrowY);
-      ctx.lineJoin = "round";
+      // Dark dot with a light rim, so it reads on text, photos and video.
+      ctx.beginPath();
+      ctx.arc(arrowX, arrowY, DOT, 0, Math.PI * 2);
+      ctx.fillStyle = fg;
+      ctx.fill();
       ctx.lineWidth = 1.5;
-      ctx.strokeStyle = "#fff";
-      ctx.fillStyle = "#000";
-      ctx.stroke(arrow);
-      ctx.fill(arrow);
-      ctx.restore();
-      arrowBox = { x: Math.floor(arrowX) - 3, y: Math.floor(arrowY) - 3, w: 20, h: 25 };
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.stroke();
+      const r = DOT + 3;
+      arrowBox = { x: Math.floor(arrowX - r), y: Math.floor(arrowY - r), w: Math.ceil(r * 2) + 1, h: Math.ceil(r * 2) + 1 };
     };
 
     // Moves the drawn dots toward the particles; returns whether they've

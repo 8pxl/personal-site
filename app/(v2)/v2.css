@@ -46,7 +46,7 @@ html:has(.v2) body {
 }
 
 /* The real cursor is hidden wherever the particle filter runs (a mouse that
-   can hover): the arrow it draws at its estimate stands in for it. Clicks
+   can hover): the dot it draws at its estimate stands in for it. Clicks
    still go to the real pointer. */
 @media (hover: hover) and (pointer: fine) {
   html:has(.v2),
