@@ -46,3 +46,19 @@ html[data-wipe="fade"]::view-transition-old(root),
 html[data-wipe="fade"]::view-transition-new(root) {
   animation-duration: 250ms;
 }
+
+/* v2 theme switch (ThemeToggle): the page in the new theme is revealed over
+   a snapshot of the old one by a circle growing from the centre of the
+   screen. Same timing as the page wipe. 72vmax reaches past the corners
+   (the half-diagonal is at most ~71vmax). */
+@keyframes v2-wipe-circle {
+  from { clip-path: circle(0 at 50% 50%); }
+  to { clip-path: circle(72vmax at 50% 50%); }
+}
+html[data-wipe="circle"]::view-transition-old(root) {
+  animation: none;
+}
+html[data-wipe="circle"]::view-transition-new(root) {
+  animation: v2-wipe-circle 650ms cubic-bezier(0.65, 0, 0.35, 1) both;
+  mix-blend-mode: normal;
+}

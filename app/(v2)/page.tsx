@@ -19,14 +19,15 @@ const reveal = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
 export default function Home() {
   return (
-    <div className="min-h-screen px-6 sm:px-[15vw] lg:px-[27vw]">
+    <div className="relative min-h-screen px-6 sm:px-[15vw] lg:px-[27vw]">
+      {/* Theme toggle in the page's top-right corner, away from the socials. */}
+      <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+        <ThemeToggle />
+      </div>
       <header className="pt-32">
         <div data-reveal style={reveal(0)} className="flex items-center justify-between gap-6">
           <h1 className={`${peralta.className} w-fit text-3xl`}>keijay</h1>
-          <div className="flex items-center gap-4">
-            <Socials />
-            <ThemeToggle />
-          </div>
+          <Socials />
         </div>
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">
           <p data-reveal style={reveal(1)}>
