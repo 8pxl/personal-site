@@ -13,15 +13,17 @@ html:has(.v2) body {
   opacity: 0;
 }
 
-/* Page-load entrance: each [data-reveal] block fades in while sliding up a
-   little, top to bottom (--i is its order), with a strong ease-out. Pure
-   CSS, so it plays the moment the HTML arrives, before (and independent of)
-   any JavaScript: on a slow network the text shows straight away, and it runs
-   on the compositor, so a busy main thread can't make it stutter. */
+/* Page-load entrance: each [data-reveal] block (all text) fades in out of a
+   slight blur while sliding up a little, top to bottom (--i is its order),
+   with a strong ease-out. Pure CSS, so it plays the moment the HTML arrives,
+   before (and independent of) any JavaScript: on a slow network the text
+   shows straight away. The blur repaints while it runs, but it's a few short
+   blocks of text for under a second. */
 @keyframes reveal {
   from {
     opacity: 0;
     translate: 0 14px;
+    filter: blur(6px);
   }
 }
 

@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
 import VideoTile from "../VideoTile";
 import { WORK } from "./data";
 
@@ -22,8 +25,35 @@ const INTRO = "a selection of things ive done";
 // - All descriptions sit stacked in one grid cell, with only the active one
 //   visible, so the column is as tall as the longest and nothing below jumps.
 // - Each clip links to its project (or the full video when there's no link).
+// - The clips rise and fade in once, staggered in reading order, when the
+//   grid scrolls into view. That runs on a wrapper around each link, so it
+//   doesn't fight the link's hover dim. Off with reduced motion.
 export default function Work() {
   const [active, setActive] = useState<number | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      gsap.registerPlugin(ScrollTrigger);
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.from("[data-tile]", {
+          scrollTrigger: {
+            trigger: grid.current,
+            start: "top 85%",
+            once: true,
+          },
+          autoAlpha: 0,
+          y: 40,
+          duration: 0.9,
+          stagger: 0.08,
+          ease: "power3.out",
+        });
+      });
+      return () => mm.revert();
+    },
+    { scope: grid },
+  );
 
   return (
     <div
@@ -32,20 +62,21 @@ export default function Work() {
         if (!e.currentTarget.contains(e.relatedTarget)) setActive(null);
       }}
     >
-      <div className="grid grid-cols-2" style={{ gap: GAP }}>
+      <div ref={grid} className="grid grid-cols-2" style={{ gap: GAP }}>
         {WORK.map((w, i) => (
-          <a
-            key={w.title}
-            href={w.link?.href ?? w.video}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={`${w.title}: open ${w.link?.label ?? "video"}`}
-            onPointerEnter={() => setActive(i)}
-            onFocus={() => setActive(i)}
-            className={`block rounded-xl outline-none transition-opacity duration-300 ease-out ${active === null || i === active ? "" : "opacity-35"}`}
-          >
-            <VideoTile src={w.video} label={w.title} controls={false} />
-          </a>
+          <div key={w.title} data-tile>
+            <a
+              href={w.link?.href ?? w.video}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`${w.title}: open ${w.link?.label ?? "video"}`}
+              onPointerEnter={() => setActive(i)}
+              onFocus={() => setActive(i)}
+              className={`block rounded-xl outline-none transition-opacity duration-300 ease-out ${active === null || i === active ? "" : "opacity-35"}`}
+            >
+              <VideoTile src={w.video} label={w.title} controls={false} />
+            </a>
+          </div>
         ))}
       </div>
 
