@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getWords } from "@/content/words";
 import Clamp from "./Clamp";
+import WordsReveal from "./WordsReveal";
 
 // The "words" feed: entries from content/words/, newest first. Each is a
 // quiet date · kind line, an optional title, then the text with its line
@@ -8,6 +9,7 @@ import Clamp from "./Clamp";
 // - On the home page (`limit`): the newest few, long ones cut off at 10 lines
 //   with a "more", and a link to the full stream at /words.
 // - On /words (no limit): everything, in full.
+// On the home page the entries scroll in like the other sections (WordsReveal).
 // Read from disk at render, so a new file shows up on the next load.
 const fmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
@@ -15,7 +17,7 @@ export default function Words({ limit }: { limit?: number }) {
   const all = getWords();
   const words = limit ? all.slice(0, limit) : all;
   if (words.length === 0) return null;
-  return (
+  const feed = (
     <>
       <div className="flex flex-col gap-20">
         {words.map((w) => {
@@ -33,7 +35,7 @@ export default function Words({ limit }: { limit?: number }) {
             </div>
           );
           return (
-            <article key={w.slug}>
+            <article key={w.slug} data-word>
               <p className="text-sm text-fg/40">
                 <time dateTime={w.slug.slice(0, 10)}>{fmt.format(w.date).toLowerCase()}</time>
                 {w.kind ? <> · {w.kind}</> : null}
@@ -47,6 +49,7 @@ export default function Words({ limit }: { limit?: number }) {
       {limit ? (
         <Link
           href="/words"
+          data-word
           className="mt-20 inline-block text-sm underline decoration-fg/30 underline-offset-4 transition-colors hover:decoration-fg"
         >
           all words →
@@ -54,4 +57,6 @@ export default function Words({ limit }: { limit?: number }) {
       ) : null}
     </>
   );
+  // Scroll-in on the home page only; /words is the page itself.
+  return limit ? <WordsReveal>{feed}</WordsReveal> : feed;
 }
