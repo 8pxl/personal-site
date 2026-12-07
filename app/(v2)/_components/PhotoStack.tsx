@@ -189,6 +189,9 @@ export default function PhotoStack() {
     <section aria-label="Photos of me" className="mt-24 flex justify-center">
       <div
         ref={rootRef}
+        // The pile's resting footprint is an obstacle for the particle
+        // filter's beams.
+        data-obstacle=""
         role="button"
         tabIndex={0}
         aria-label="Photos of me. Press to show the next one."

@@ -13,9 +13,10 @@
 // locks onto walls and text edges when there are this few beams.
 // No allocation per frame.
 
-// Beam directions in radians (0 = right, PI / 2 = down): one each way, so
-// opposite pairs pin down x and y.
-const BEAM_ANGLES = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
+// Beam directions in radians (0 = right, PI / 2 = down). Two orthogonal beams
+// pin down x and y only where the page's obstacles make them unambiguous, so
+// the filter searches more; [0, PI / 2, PI, 3 PI / 2] is the steadier four.
+const BEAM_ANGLES = [0, Math.PI / 2];
 export const BEAMS = BEAM_ANGLES.length;
 export const MAX_RANGE = 1400; // px; longer readings count as "no return"
 

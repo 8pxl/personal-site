@@ -37,10 +37,13 @@ const ou = (v: number, sigma: number, tau: number, dt: number) => {
   return v * decay + gauss() * sigma * Math.sqrt(1 - decay * decay);
 };
 
-// Line boxes of every visible text node in the page content: the obstacles.
-function collectTextRects(root: Element | null): Rect[] {
+// What the beams can hit: the line boxes of every visible text node, plus
+// media (videos, and anything marked data-obstacle, like the photo pile) as
+// solid boxes. Text is also returned on its own: only text gets the cloud
+// faded behind it.
+function collectObstacles(root: Element | null): { all: Rect[]; text: Rect[] } {
   const rects: Rect[] = [];
-  if (!root) return rects;
+  if (!root) return { all: rects, text: rects };
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -52,7 +55,12 @@ function collectTextRects(root: Element | null): Rect[] {
       }
     }
   }
-  return rects;
+  const all = rects.slice();
+  for (const el of root.querySelectorAll("video, [data-obstacle]")) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) all.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+  }
+  return { all, text: rects };
 }
 
 // Live particle filter tracking the mouse: a fixed canvas over the page.
@@ -70,6 +78,7 @@ export default function ParticleFilter() {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const world = new World();
+    let textRects: Rect[] = [];
     const mcl = new Mcl(PARTICLES);
     const ranges = new Float32Array(BEAMS);
     const valid = new Uint8Array(BEAMS);
@@ -121,7 +130,7 @@ export default function ParticleFilter() {
     const draw = (dt: number) => {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
-      drawCloud(ctx, { vw, vh, dt, n: PARTICLES, x: drawX, y: drawY, cov: mcl.cov, fg, text: world.rects });
+      drawCloud(ctx, { vw, vh, dt, n: PARTICLES, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects });
     };
 
     // Moves the drawn dots toward the particles; returns whether they've
@@ -161,7 +170,9 @@ export default function ParticleFilter() {
       if (!step && scattered && settled && !lingering) return;
 
       if (mapDirty) {
-        world.build(vw, vh, collectTextRects(root));
+        const obstacles = collectObstacles(root);
+        world.build(vw, vh, obstacles.all);
+        textRects = obstacles.text;
         mapDirty = false;
       }
       if (!scattered) {
