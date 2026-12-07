@@ -121,9 +121,13 @@ export default function PhotoStack() {
       cards[card]!.style.zIndex = String(slot);
       gsap.set(cards[card], pose(slot));
     });
-    // After the text above has started revealing (from 0.2s, staggering in
-    // over ~0.25s), keeping the page's top-to-bottom order.
-    const deal = gsap.timeline({ delay: 0.4 });
+    // Built paused, and only played once the photos are decoded: the prints
+    // used to be dealt in while their photos were still loading, so the
+    // photos showed up as the deal was finishing. Plays 0.4s after this
+    // runs (after the text above has started revealing, from 0.2s,
+    // keeping the page's top-to-bottom order), or as soon as the photos
+    // are in if that takes longer; never more than 1.5s waiting on them.
+    const deal = gsap.timeline({ paused: true });
     order.current.forEach((card, slot) => {
       const el = cards[card]!;
       const at = slot * 0.14;
@@ -142,6 +146,19 @@ export default function PhotoStack() {
         )
         .fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "none" }, at);
     });
+
+    const t0 = performance.now();
+    let dealing: gsap.core.Tween | null = null;
+    let waiting = true;
+    const startDeal = () => {
+      if (!waiting) return;
+      waiting = false;
+      const waited = (performance.now() - t0) / 1000;
+      dealing = gsap.delayedCall(Math.max(0, 0.4 - waited), () => void deal.play());
+    };
+    const imgs = cards.map((c) => c!.querySelector("img")).filter((i): i is HTMLImageElement => !!i);
+    void Promise.all(imgs.map((i) => i.decode().catch(() => {}))).then(startDeal);
+    const cap = setTimeout(startDeal, 1500);
 
     // ---- dragging the top print ----
     let drag: { el: HTMLElement; id: number; sx: number; sy: number; bx: number; by: number; br: number } | null = null;
@@ -215,6 +232,9 @@ export default function PhotoStack() {
       root.removeEventListener("pointercancel", onUp);
       root.removeEventListener("pointerenter", onEnter);
       root.removeEventListener("pointerleave", onLeave);
+      waiting = false;
+      clearTimeout(cap);
+      dealing?.kill();
       deal.kill();
       gsap.killTweensOf(cards);
     };
