@@ -7,6 +7,9 @@ import { WORK } from "./data";
 // Gap between tiles.
 const GAP = "0.5rem";
 
+// Shown in the description column while nothing is active.
+const INTRO = "a selection of things ive done";
+
 // The work section: every clip on screen at once in a 2-wide grid, then a
 // two-column section underneath with the titles on the left and the active
 // one's description on the right.
@@ -14,14 +17,21 @@ const GAP = "0.5rem";
 //   swaps immediately, and the other clips dim so the one being described
 //   stands out. The dim fades on the link, not the <video>, so a decoding
 //   video isn't the layer being faded.
+// - When the pointer (or focus) leaves the section, nothing is active: every
+//   clip is back at full opacity and the description reads INTRO.
 // - All descriptions sit stacked in one grid cell, with only the active one
 //   visible, so the column is as tall as the longest and nothing below jumps.
 // - Each clip links to its project (or the full video when there's no link).
 export default function Work() {
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState<number | null>(null);
 
   return (
-    <div>
+    <div
+      onPointerLeave={() => setActive(null)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setActive(null);
+      }}
+    >
       <div className="grid grid-cols-2" style={{ gap: GAP }}>
         {WORK.map((w, i) => (
           <a
@@ -32,7 +42,7 @@ export default function Work() {
             aria-label={`${w.title}: open ${w.link?.label ?? "video"}`}
             onPointerEnter={() => setActive(i)}
             onFocus={() => setActive(i)}
-            className={`block rounded-xl outline-none transition-opacity duration-300 ease-out ${i === active ? "" : "opacity-35"}`}
+            className={`block rounded-xl outline-none transition-opacity duration-300 ease-out ${active === null || i === active ? "" : "opacity-35"}`}
           >
             <VideoTile src={w.video} label={w.title} controls={false} />
           </a>
@@ -59,6 +69,14 @@ export default function Work() {
           ))}
         </ul>
         <div className="grid">
+          <p
+            aria-hidden={active !== null}
+            className={`col-start-1 row-start-1 text-sm leading-relaxed text-fg/70 ${
+              active === null ? "" : "invisible"
+            }`}
+          >
+            {INTRO}
+          </p>
           {WORK.map((w, i) => (
             <p
               key={w.title}
