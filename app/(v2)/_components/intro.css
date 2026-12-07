@@ -7,7 +7,8 @@
 
    Timeline (s): hold 0-0.25 | fall to impact 1 at 0.80 | rebound to 55% of
    the drop and back, impact 2 at 1.54 | rebound to 20%, impact 3 at 2.03 |
-   burst 2.03-2.73 | fade 2.75-3.10. Rebound times follow gravity: each hop
+   burst 2.03-2.73 | fade 2.75-3.10. Ball and burst are --color-white, which
+   fades into the --color-bg page. Rebound times follow gravity: each hop
    takes sqrt(its height) of the first fall's time. */
 
 .intro {
@@ -35,7 +36,7 @@ html[data-intro-seen] .intro {
   width: var(--ball);
   height: var(--ball);
   border-radius: 50%;
-  background: var(--color-bg);
+  background: var(--color-white);
   /* Squash against the floor, not around the middle. */
   transform-origin: 50% 100%;
   animation:
@@ -46,7 +47,7 @@ html[data-intro-seen] .intro {
 .intro-burst {
   position: absolute;
   inset: 0;
-  background: var(--color-bg);
+  background: var(--color-white);
   clip-path: circle(0 at var(--impact));
   animation: intro-burst 700ms cubic-bezier(0.23, 1, 0.32, 1) 2.03s forwards;
 }
