@@ -8,6 +8,15 @@ export default function TransitionLayer() {
   const col0 = "#9F9BD2"
   return (
     <>
+      {/* v2's wipe: a plain panel in the page colour that slides across to
+          clear the screen (see v2Leave in providers). Above v2's z-50 photo
+          grid, so closing the grid page is covered too. */}
+      <div
+        id="transitionWipe"
+        aria-hidden
+        className="pointer-events-none fixed inset-0 z-[60] invisible"
+        style={{ background: "var(--color-bg)" }}
+      />
 
       {/* <div id="transitionCircle0" className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2  */}
       {/*           rounded-full w-[1px] h-[1px] scale-none z-50 invisible" */}

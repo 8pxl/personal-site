@@ -22,13 +22,81 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   // which made transitions invisible if triggered right after load.
   const getDiagonal = () =>
     Math.sqrt(window.innerWidth ** 2 + window.innerHeight ** 2);
+
+  // v2 <-> v2 navigations get their own transition (v1 keeps the circles).
+  // A page-coloured panel wipes the screen empty, right to left going into a
+  // sub-page (/words, ...) and left to right coming back to "/". Under that
+  // cover the page swaps, then the panel drops and the new page's content
+  // fades in out of a blur. Only #smooth-content blurs: it's one composited
+  // layer (will-change), so the blur is applied on the GPU rather than
+  // repainting the page every frame. Reduced motion: the panel and content
+  // just fade.
+  // `to` is the link's href, so it may carry a ?query or #hash.
+  const path = (href?: string) => href?.split(/[?#]/)[0] || "/";
+  const isV2 = (p?: string) => !!p && !path(p).startsWith("/v1");
+  const v2Nav = (from?: string, to?: string) => isV2(from) && isV2(to);
+  // enter() isn't told the route, so leave() records which kind this was.
+  const v2NavRef = useRef(false);
+  const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const v2Leave = (next: () => void, to?: string) => {
+    const intoSubpage = path(to) !== "/";
+    const wipe = "#transitionWipe";
+    const tl = gsap.timeline();
+    // Baseline first: an interrupted enter can leave the content blurred.
+    tl.set("#smooth-content", { clearProps: "opacity,filter,willChange" });
+    if (reduced()) {
+      tl.set(wipe, { visibility: "visible", opacity: 0, xPercent: 0 })
+        .to(wipe, { opacity: 1, duration: 0.3, ease: "power1.out" });
+    } else {
+      tl.set(wipe, {
+        visibility: "visible",
+        opacity: 1,
+        xPercent: intoSubpage ? 100 : -100,
+        // A soft shadow on the leading edge so the wipe reads as a sheet.
+        boxShadow: `${intoSubpage ? -16 : 16}px 0 32px rgba(27,25,23,0.08)`,
+      }).to(wipe, { xPercent: 0, duration: 0.6, ease: "power3.inOut" });
+    }
+    // Swap a frame after the cover is complete (as with the circles).
+    tl.call(() => {
+      requestAnimationFrame(() => startTransition(next));
+    });
+  };
+  const v2Enter = (next: () => void) => {
+    const tl = gsap.timeline({
+      onComplete: () => {
+        enterTlRef.current = null;
+        next();
+      },
+    });
+    enterTlRef.current = tl;
+    const blur = !reduced();
+    tl
+      // Content hidden before the panel goes, so the screen stays empty.
+      .set("#smooth-content", {
+        opacity: 0,
+        willChange: blur ? "opacity, filter" : "opacity",
+        ...(blur ? { filter: "blur(10px)" } : {}),
+        delay: enterHold,
+      })
+      .set("#transitionWipe", { visibility: "hidden", boxShadow: "none" })
+      .to("#smooth-content", {
+        opacity: 1,
+        ...(blur ? { filter: "blur(0px)" } : {}),
+        duration: blur ? 0.6 : 0.3,
+        ease: "power2.out",
+      })
+      .set("#smooth-content", { clearProps: "opacity,filter,willChange" });
+    return () => tl.kill();
+  };
   return (
     <TransitionRouter
       auto={true}
 
-      leave={(next) => {
+      leave={(next, from, to) => {
         enterTlRef.current?.kill();
         enterTlRef.current = null;
+        v2NavRef.current = v2Nav(from, to);
+        if (v2NavRef.current) return v2Leave(next, to);
         const diagonal = getDiagonal();
         const tl = gsap.timeline({});
         tl
@@ -58,6 +126,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
         // calls at the top of this timeline instead.
       }}
       enter={(next) => {
+        if (v2NavRef.current) return v2Enter(next);
         const diagonal = getDiagonal();
         const tl = gsap.timeline({
           onComplete: () => {
