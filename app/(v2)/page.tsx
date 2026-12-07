@@ -3,6 +3,7 @@ import { Peralta } from "next/font/google";
 import PreviewLink from "./_components/PreviewLink";
 import VideoTile from "./_components/VideoTile";
 import Socials from "./_components/Socials";
+import PhotoPrints from "./_components/PhotoPrints";
 
 const VIDEOS = [
   { src: "/assets/r1.mp4", label: "VEX robot" },
@@ -54,6 +55,7 @@ export default function Home() {
           </p>
         </div>
       </header>
+      <PhotoPrints />
       <section className="mt-24 flex flex-col gap-6 pb-32">
         {VIDEOS.map((v) => (
           <VideoTile key={v.src} src={v.src} label={v.label} />
