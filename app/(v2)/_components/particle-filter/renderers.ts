@@ -270,22 +270,18 @@ function contourPath(ctx: CanvasRenderingContext2D, level: number) {
     }
   }
 }
-// Two contour lines. By default at 15% and 50% of the current peak, so
-// there are always two rings (and a spread-out cloud draws noise). With
-// `levels`, at fixed densities instead (particles per cell, after blur), so
-// the rings only exist where the filter is actually confident.
+// Two contour lines at the given densities (particles per cell, after blur).
+// Call contourField.update(s) first.
 function drawContours(
   ctx: CanvasRenderingContext2D,
   s: Scene,
-  levels?: { outer: number; inner: number },
+  levels: { outer: number; inner: number },
   alpha = 1
 ) {
-  contourField.update(s);
   let max = 0;
   for (const v of contourField.shown) if (v > max) max = v;
-  const outer = levels ? levels.outer : max * 0.15;
-  const inner = levels ? levels.inner : max * 0.5;
-  if (max <= Math.max(0.5, outer) || alpha <= 0.01) return;
+  const { outer, inner } = levels;
+  if (max <= outer || alpha <= 0.01) return;
   ctx.lineWidth = 1.25;
   ctx.lineJoin = ctx.lineCap = "round";
   ctx.strokeStyle = s.fg;
@@ -313,10 +309,17 @@ function ringVisibility(s: Scene) {
   return ringsShown;
 }
 
-// Fixed ring levels, in particles per 6px cell after blur. Spread out
-// (~0.04 per cell) nothing is dense enough for a ring; locked on peaks ~16.
-const CONTOUR_OUTER = 1.5;
-const CONTOUR_INNER = 6;
+// Ring levels: a share of the current peak density, so the rings map the
+// shape of the whole distribution (every clump gets its loops), but never
+// below a floor in particles per 6px cell (after blur). A fully spread cloud
+// averages ~0.04 per cell with random clumps up to ~0.2, under the floor, so
+// it draws no noise rings; locked on peaks ~16.
+const RING_OUTER_SHARE = 0.15;
+const RING_INNER_SHARE = 0.5;
+const RING_FLOOR = 0.5;
+function ringLevel(share: number) {
+  return Math.max(RING_FLOOR, share * fieldMax());
+}
 const dotsLayer = new TrailLayer(0.12);
 const dotsThin = new PoissonThin(EVEN_SPACING);
 
@@ -350,7 +353,8 @@ const searchContour: Renderer = {
   lingerMs: 1500,
   draw(ctx, s) {
     drawSearchDots(ctx, s, 0.4 * confidenceFade(s));
-    drawContours(ctx, s, { outer: CONTOUR_OUTER, inner: CONTOUR_INNER }, ringVisibility(s));
+    contourField.update(s);
+    drawContours(ctx, s, { outer: ringLevel(RING_OUTER_SHARE), inner: ringLevel(RING_INNER_SHARE) }, ringVisibility(s));
   },
 };
 
@@ -516,13 +520,14 @@ const smoothRenderer: Renderer = {
     drawSearchDots(ctx, s, 0.4 * confidenceFade(s));
     contourField.update(s);
     const max = fieldMax(), vis = ringVisibility(s);
-    if (max > CONTOUR_OUTER) strokeChains(ctx, contourChains(CONTOUR_OUTER), s.fg, 0.35 * vis, 1.25, true);
-    if (max > CONTOUR_INNER) strokeChains(ctx, contourChains(CONTOUR_INNER), s.fg, 0.8 * vis, 1.25, true);
+    if (max > ringLevel(RING_OUTER_SHARE)) strokeChains(ctx, contourChains(ringLevel(RING_OUTER_SHARE)), s.fg, 0.35 * vis, 1.25, true);
+    if (max > ringLevel(RING_INNER_SHARE)) strokeChains(ctx, contourChains(ringLevel(RING_INNER_SHARE)), s.fg, 0.8 * vis, 1.25, true);
   },
 };
 
-// 4. Topo: four hairline rings, darker toward the centre, like a contour map.
-const TOPO_LEVELS = [1.5, 3, 6, 10];
+// 4. Topo: four hairline rings, darker toward the centre, like a contour map
+//    (shares of the peak, with the same floor as the two-ring version).
+const TOPO_SHARES = [0.1, 0.25, 0.5, 0.75];
 const TOPO_ALPHAS = [0.2, 0.35, 0.55, 0.8];
 const topo: Renderer = {
   name: "Topo",
@@ -531,7 +536,8 @@ const topo: Renderer = {
     drawSearchDots(ctx, s, 0.4 * confidenceFade(s));
     contourField.update(s);
     const max = fieldMax(), vis = ringVisibility(s);
-    TOPO_LEVELS.forEach((level, i) => {
+    TOPO_SHARES.forEach((share, i) => {
+      const level = ringLevel(share);
       if (max > level) strokeChains(ctx, contourChains(level), s.fg, TOPO_ALPHAS[i] * vis, 0.75, true);
     });
   },
@@ -571,9 +577,9 @@ const accentRenderer: Renderer = {
     drawSearchDots(ctx, s, 0.4 * confidenceFade(s));
     contourField.update(s);
     const max = fieldMax(), vis = ringVisibility(s);
-    if (max > CONTOUR_OUTER) strokeChains(ctx, contourChains(CONTOUR_OUTER), s.fg, 0.35 * vis, 1.25, true);
-    if (max > CONTOUR_INNER && vis > 0.01) {
-      const inner = contourChains(CONTOUR_INNER);
+    if (max > ringLevel(RING_OUTER_SHARE)) strokeChains(ctx, contourChains(ringLevel(RING_OUTER_SHARE)), s.fg, 0.35 * vis, 1.25, true);
+    if (max > ringLevel(RING_INNER_SHARE) && vis > 0.01) {
+      const inner = contourChains(ringLevel(RING_INNER_SHARE));
       ctx.globalAlpha = 0.08 * vis;
       ctx.fillStyle = s.accent;
       ctx.beginPath();
@@ -594,7 +600,7 @@ const beads: Renderer = {
     const fade = confidenceFade(s);
     contourField.update(s);
     const max = fieldMax(), vis = ringVisibility(s);
-    const ring = max > CONTOUR_OUTER ? contourChains(CONTOUR_OUTER) : [];
+    const ring = max > ringLevel(RING_OUTER_SHARE) ? contourChains(ringLevel(RING_OUTER_SHARE)) : [];
     const pts = ring.flatMap((c) => c.pts);
     const pull = pts.length ? smoothstep(0, 1, (1 - fade) * vis) : 0;
     const place = (x: number, y: number): [number, number] => {
@@ -607,7 +613,7 @@ const beads: Renderer = {
       return [x + (bx - x) * pull, y + (by - y) * pull];
     };
     drawSearchDots(ctx, s, 0.4 * Math.max(fade, 0.8 * pull), place);
-    if (max > CONTOUR_INNER) strokeChains(ctx, contourChains(CONTOUR_INNER), s.fg, 0.8 * vis, 1.25, true);
+    if (max > ringLevel(RING_INNER_SHARE)) strokeChains(ctx, contourChains(ringLevel(RING_INNER_SHARE)), s.fg, 0.8 * vis, 1.25, true);
   },
 };
 
