@@ -22,7 +22,14 @@ type Props = {
 // strong ease-out. Reduced motion: fade only. Tailwind's hover variant only
 // applies on devices that can actually hover.
 export default function PreviewLink({ href, icon, iconBg = "#fff", iconScale = 0.7, preview, previewAlt, children }: Props) {
-  const inset = `${((1 - iconScale) / 2) * 100}%`;
+  // An <img> keeps its natural size unless sized explicitly (insets alone
+  // don't stretch it), so position and size are both set.
+  const iconBox = {
+    left: `${((1 - iconScale) / 2) * 100}%`,
+    top: `${((1 - iconScale) / 2) * 100}%`,
+    width: `${iconScale * 100}%`,
+    height: `${iconScale * 100}%`,
+  };
   return (
     <a
       href={href}
@@ -40,7 +47,7 @@ export default function PreviewLink({ href, icon, iconBg = "#fff", iconScale = 0
         style={{ background: iconBg }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- tiny favicon; next/image adds nothing here */}
-        <img src={icon} alt="" className="absolute object-contain" style={{ inset }} />
+        <img src={icon} alt="" className="absolute object-contain" style={iconBox} />
       </span>{" "}
       <span className="decoration-fg/30 underline-offset-4 group-hover:underline group-focus-visible:underline">
         {children}
