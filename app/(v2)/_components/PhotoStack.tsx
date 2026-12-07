@@ -114,7 +114,7 @@ export default function PhotoStack() {
     cycleRef.current = () => cycle(clickDir());
 
     // Initial pile, dealt in when the page is revealed: bottom print first,
-    // ~140ms apart, each tossed from above and alternately left / right,
+    // ~140ms apart, each tossed up from below and alternately left / right,
     // over-rotated, and spinning down to its resting tilt with a small
     // overshoot as it lands. Prints start hidden in CSS (opacity-0), so the
     // pile doesn't flash before this. Reduced motion: a fade.
@@ -137,7 +137,7 @@ export default function PhotoStack() {
         deal!
           .fromTo(
             el,
-            { x: rest.x + side * 36, y: rest.y - 48, rotation: rest.rotation + side * 12, scale: 1.03 },
+            { x: rest.x + side * 36, y: rest.y + 48, rotation: rest.rotation + side * 12, scale: 1.03 },
             { ...rest, duration: 0.55, ease: "back.out(1.2)" },
             at
           )
