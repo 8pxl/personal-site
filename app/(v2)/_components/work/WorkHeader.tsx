@@ -5,10 +5,13 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 
-// The heading's scroll tween. Exported so the top row of clips can run the
-// exact same one and keep a constant gap under the heading.
+// The heading's scroll tween: it starts when the heading's top reaches 85%
+// of the viewport and runs over `distance` px of scroll. Exported so the
+// clips can run on the same clock (the first one exactly in step, keeping a
+// constant gap under the heading).
 export const HEADING_SCROLL = {
-  trigger: { start: "top 85%", end: "+=360", scrub: true, invalidateOnRefresh: true },
+  start: "top 85%",
+  distance: 360,
   y: 40,
   ease: "none",
 } as const;
@@ -27,7 +30,13 @@ export default function WorkHeader() {
         // browsers struggle with it.
         const cheap = /^((?!chrome|android).)*safari|firefox/i.test(navigator.userAgent);
         gsap.from("h2", {
-          scrollTrigger: { trigger: "h2", ...HEADING_SCROLL.trigger },
+          scrollTrigger: {
+            trigger: "h2",
+            start: HEADING_SCROLL.start,
+            end: `+=${HEADING_SCROLL.distance}`,
+            scrub: true,
+            invalidateOnRefresh: true,
+          },
           autoAlpha: 0,
           y: HEADING_SCROLL.y,
           ...(cheap ? {} : { filter: "blur(3px)" }),

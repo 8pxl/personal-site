@@ -11,6 +11,9 @@ import { HEADING_SCROLL } from "./WorkHeader";
 // Gap between tiles.
 const GAP = "0.5rem";
 
+// Scroll (px) between one clip starting to rise and the next.
+const STAGGER = 160;
+
 // The work section: every clip on screen at once in a 2-wide grid, then a
 // two-column section underneath with the titles on the left and the active
 // one's description on the right.
@@ -24,11 +27,11 @@ const GAP = "0.5rem";
 //   visible, so the column is as tall as the longest and nothing below jumps.
 // - Each clip links to its project (or the full video when there's no link).
 // - The clips rise and fade in tied to scroll (scrubbed, so they slide back
-//   out when you scroll up). The top row rides the heading's own scroll
-//   tween (same trigger, range, offset and ease), so the gap between the
-//   heading and the clips never changes. The bottom row goes by its own
-//   position, the right clip a beat behind the left. That runs on a wrapper around each link, so it
-//   doesn't fight the link's hover dim. Off with reduced motion.
+//   out when you scroll up), one after another in reading order, an even
+//   STAGGER apart. They run on the heading's scroll clock and the first is
+//   exactly in step with it, so the gap under the heading never changes.
+//   That runs on a wrapper around each link, so it doesn't fight the link's
+//   hover dim. Off with reduced motion.
 export default function Work() {
   const [active, setActive] = useState<number | null>(null);
   const grid = useRef<HTMLDivElement>(null);
@@ -38,30 +41,22 @@ export default function Work() {
       gsap.registerPlugin(ScrollTrigger);
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.utils.toArray<HTMLElement>("[data-tile]").forEach((tile, i) => {
-          if (i < 2) {
-            gsap.from(tile, {
-              scrollTrigger: { trigger: "#work", ...HEADING_SCROLL.trigger },
-              autoAlpha: 0,
-              y: HEADING_SCROLL.y,
-              ease: HEADING_SCROLL.ease,
-            });
-            return;
-          }
-          const lag = (i % 2) * 6; // % of the viewport
-          gsap.from(tile, {
-            scrollTrigger: {
-              trigger: tile,
-              start: `top ${100 - lag}%`,
-              end: `top ${65 - lag}%`,
-              scrub: true,
-              invalidateOnRefresh: true,
-            },
-            autoAlpha: 0,
-            y: 60,
-            ease: "power2.out",
-          });
+        // One timeline on the heading's trigger, 1 unit = 1px of scroll.
+        // Each clip runs the heading's tween, the next one STAGGER px later.
+        const { start, distance, y, ease } = HEADING_SCROLL;
+        const tiles = gsap.utils.toArray<HTMLElement>("[data-tile]");
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: "#work",
+            start,
+            end: `+=${distance + (tiles.length - 1) * STAGGER}`,
+            scrub: true,
+            invalidateOnRefresh: true,
+          },
         });
+        tiles.forEach((tile, i) =>
+          tl.from(tile, { autoAlpha: 0, y, ease, duration: distance }, i * STAGGER),
+        );
       });
       return () => mm.revert();
     },
