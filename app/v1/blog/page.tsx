@@ -1,5 +1,5 @@
-import Posts from "@/components/blog/posts";
-import Title from "@/components/blog/title";
+import Posts from "@/app/v1/_components/blog/posts";
+import Title from "@/app/v1/_components/blog/title";
 
 export default function Blog() {
   return (

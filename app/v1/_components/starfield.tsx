@@ -38,7 +38,8 @@ export default function Starfield({ height }: StarfieldProps) {
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
 
-    const color = getComputedStyle(document.documentElement).getPropertyValue("--color-white").trim() || "#f4ebd9";
+    // Read from the canvas, not :root: v1 defines its palette on .v1.
+    const color = getComputedStyle(canvas).getPropertyValue("--color-white").trim() || "#f4ebd9";
     const state = { alpha: 0 };
     let stars: Star[] = [];
     let starsWidth = 0;

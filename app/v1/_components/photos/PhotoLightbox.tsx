@@ -6,7 +6,7 @@ import { CustomEase } from "gsap/CustomEase";
 import { ScrollSmoother } from "gsap/ScrollSmoother";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useHover } from "@/context/HoverContext";
+import { useHover } from "@/app/v1/_context/HoverContext";
 import type { Photo } from "@/content/photos";
 
 const OPEN_DURATION = 0.3;

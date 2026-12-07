@@ -4,7 +4,6 @@ import { startTransition, useRef } from "react";
 import { gsap } from "gsap";
 import { TransitionRouter } from "next-transition-router";
 import TransitionLayer from "./transition";
-import { HoverProvider } from "@/context/HoverContext";
 
 
 export default function Providers({ children }: { children: React.ReactNode }) {
@@ -24,62 +23,59 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   const getDiagonal = () =>
     Math.sqrt(window.innerWidth ** 2 + window.innerHeight ** 2);
   return (
-    <HoverProvider>
-      <TransitionRouter
-        auto={true}
+    <TransitionRouter
+      auto={true}
 
-        leave={(next) => {
-          enterTlRef.current?.kill();
-          enterTlRef.current = null;
-          const diagonal = getDiagonal();
-          const tl = gsap.timeline({});
-          tl
-            // A killed enter animation can leave the overlay mid-state;
-            // snap everything back to its baseline before wiping.
-            .set(["#transitionCircle1", "#transitionCircle2"], { width: "1px", height: "1px" })
-            .set("#transitionRing", { width: "1px", height: "1px", outlineWidth: "0px", background: ringColor })
-            .to("#transitionCircle1", { width: diagonal, height: diagonal, duration: wipeDir })
-            .to("#transitionCircle2", { width: diagonal, height: diagonal, duration: wipeDir }, `-=${staggerOffset}`)
-            .fromTo("#transitionRing",
-              { outlineWidth: "0px" },
-              { outlineWidth: `${diagonal / 2.0}px`, duration: wipeDir }, `-=${staggerOffset}`
-            )
-            .set("#transitionRing", { background: "none" })
-            // Swap only once the ring fully covers the screen: mounting the new
-            // page and recalibrating ScrollTrigger costs a long frame or two,
-            // which stutters the wipe if it is still moving but is invisible
-            // behind a static cover.
-            .call(() => {
-              requestAnimationFrame(() => startTransition(next));
-            });
-          // No cleanup here: the router runs it right after next() fires.
-          // Stray state from interruptions is handled by the baseline .set
-          // calls at the top of this timeline instead.
-        }}
-        enter={(next) => {
-          const diagonal = getDiagonal();
-          const tl = gsap.timeline({
-            onComplete: () => {
-              enterTlRef.current = null;
-              next();
-            },
+      leave={(next) => {
+        enterTlRef.current?.kill();
+        enterTlRef.current = null;
+        const diagonal = getDiagonal();
+        const tl = gsap.timeline({});
+        tl
+          // A killed enter animation can leave the overlay mid-state;
+          // snap everything back to its baseline before wiping.
+          .set(["#transitionCircle1", "#transitionCircle2"], { width: "1px", height: "1px" })
+          .set("#transitionRing", { width: "1px", height: "1px", outlineWidth: "0px", background: ringColor })
+          .to("#transitionCircle1", { width: diagonal, height: diagonal, duration: wipeDir })
+          .to("#transitionCircle2", { width: diagonal, height: diagonal, duration: wipeDir }, `-=${staggerOffset}`)
+          .fromTo("#transitionRing",
+            { outlineWidth: "0px" },
+            { outlineWidth: `${diagonal / 2.0}px`, duration: wipeDir }, `-=${staggerOffset}`
+          )
+          .set("#transitionRing", { background: "none" })
+          // Swap only once the ring fully covers the screen: mounting the new
+          // page and recalibrating ScrollTrigger costs a long frame or two,
+          // which stutters the wipe if it is still moving but is invisible
+          // behind a static cover.
+          .call(() => {
+            requestAnimationFrame(() => startTransition(next));
           });
-          enterTlRef.current = tl;
-          tl
-            .set("#transitionCircle1", {
-              width: 0, height: 0, delay: enterHold
-            })
-            .set("#transitionCircle2", { width: 0, height: 0 })
-            .to("#transitionRing", { width: diagonal, height: diagonal, duration: 0.7 })
-            .to("#transitionRing", { outlineWidth: "0px", duration: 0.7 }, "-=0.35")
-            .set("#transitionRing", { width: "1px", height: "1px", background: ringColor });
-          return () => tl.kill();
-        }}
-      >
-        <main>{children}</main>
-        <TransitionLayer />
-
-      </TransitionRouter >
-    </HoverProvider>
+        // No cleanup here: the router runs it right after next() fires.
+        // Stray state from interruptions is handled by the baseline .set
+        // calls at the top of this timeline instead.
+      }}
+      enter={(next) => {
+        const diagonal = getDiagonal();
+        const tl = gsap.timeline({
+          onComplete: () => {
+            enterTlRef.current = null;
+            next();
+          },
+        });
+        enterTlRef.current = tl;
+        tl
+          .set("#transitionCircle1", {
+            width: 0, height: 0, delay: enterHold
+          })
+          .set("#transitionCircle2", { width: 0, height: 0 })
+          .to("#transitionRing", { width: diagonal, height: diagonal, duration: 0.7 })
+          .to("#transitionRing", { outlineWidth: "0px", duration: 0.7 }, "-=0.35")
+          .set("#transitionRing", { width: "1px", height: "1px", background: ringColor });
+        return () => tl.kill();
+      }}
+    >
+      <main>{children}</main>
+      <TransitionLayer />
+    </TransitionRouter>
   );
 }

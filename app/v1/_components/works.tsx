@@ -1,5 +1,5 @@
 import { Link as TransitionLink } from "next-transition-router";
-import WorkVideo from "@/components/media/WorkVideo";
+import WorkVideo from "@/app/v1/_components/media/WorkVideo";
 import Image from "next/image";
 interface WorkProp {
   name: string;
@@ -16,7 +16,7 @@ export function Work({ name, page, src, image, link, desc, left }: WorkProp) {
   const media = src ? (
     <WorkVideo src={src} left={left} href={link} />
   ) : image ? (
-    <TransitionLink href={"/projects/" + page}>
+    <TransitionLink href={"/v1/projects/" + page}>
       <div className="relative w-full aspect-video rounded-xl overflow-hidden hover:scale-[1.02] duration-500 ease-in-out">
         <Image src={image} alt={name} fill className="object-cover" />
       </div>
@@ -32,7 +32,7 @@ export function Work({ name, page, src, image, link, desc, left }: WorkProp) {
         <br />
         <br />
         <div className="font-bold hover:px-2 duration-500 ease-in-out">
-          <TransitionLink href={"/projects/" + page}>read more {'>>'}</TransitionLink>
+          <TransitionLink href={"/v1/projects/" + page}>read more {'>>'}</TransitionLink>
         </div>
       </div>
     </div>

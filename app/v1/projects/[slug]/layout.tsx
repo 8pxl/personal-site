@@ -1,4 +1,4 @@
-import ProjectTemplate from "@/components/projects/ProjectTemplate";
+import ProjectTemplate from "@/app/v1/_components/projects/ProjectTemplate";
 import { getProject } from "@/content/projects";
 import { notFound } from "next/navigation";
 

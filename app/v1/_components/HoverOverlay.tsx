@@ -1,6 +1,6 @@
 "use client";
 
-import { useHover } from "@/context/HoverContext";
+import { useHover } from "@/app/v1/_context/HoverContext";
 import { useRef } from "react";
 
 

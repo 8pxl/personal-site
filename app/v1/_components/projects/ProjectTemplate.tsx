@@ -1,5 +1,5 @@
 import { Link as TransitionLink } from "next-transition-router";
-import WorkVideo from "@/components/media/WorkVideo";
+import WorkVideo from "@/app/v1/_components/media/WorkVideo";
 import Image from "next/image";
 
 type Props = {
@@ -26,7 +26,7 @@ export default function ProjectTemplate({
           </div>
 
           <div className="font-bold hover:px-2 duration-500 ease-in-out">
-            <TransitionLink href="/"> {"<<"} back</TransitionLink>
+            <TransitionLink href="/v1"> {"<<"} back</TransitionLink>
           </div>
         </div>
 

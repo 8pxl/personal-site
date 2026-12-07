@@ -8,7 +8,7 @@ export default function Projects() {
         <div className="flex items-end justify-between gap-6">
           <div className="text-3xl md:text-4xl lg:text-5xl italic">projects</div>
           <TransitionLink
-            href="/"
+            href="/v1"
             className="text-sm md:text-base italic hover:text-[#78A1BB] duration-300"
           >
             home
@@ -19,7 +19,7 @@ export default function Projects() {
           {projects.map((p) => (
             <TransitionLink
               key={p.slug}
-              href={`/projects/${p.slug}`}
+              href={`/v1/projects/${p.slug}`}
               className="text-2xl md:text-3xl hover:tracking-wide duration-300 underline italic"
             >
               {p.title}
