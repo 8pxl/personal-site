@@ -81,6 +81,13 @@ export class World {
     }
   }
 
+  // Whether (x, y) is inside any text box.
+  contains(x: number, y: number) {
+    const { count, left, top, right, bottom } = this;
+    for (let i = 0; i < count; i++) if (x >= left[i] && x <= right[i] && y >= top[i] && y <= bottom[i]) return true;
+    return false;
+  }
+
   // Distance from (x, y) along (c, s) to the first text box or screen edge.
   raycast(x: number, y: number, c: number, s: number) {
     // Axis-aligned beams (the default four): no divisions, one comparison
@@ -256,7 +263,12 @@ export class Mcl {
     const { x, y, w, lw, n } = this;
     let beams = 0;
     for (let b = 0; b < BEAMS; b++) beams += valid[b];
-    if (beams === 0) return;
+    if (beams === 0) {
+      // No readings (blind): nothing to weigh or resample, but the cloud
+      // moved, so the estimate still has to follow it.
+      this.estimate();
+      return;
+    }
 
     let maxL = -Infinity;
     for (let i = 0; i < n; i++) {
@@ -273,11 +285,17 @@ export class Mcl {
 
     let sum = 0;
     for (let i = 0; i < n; i++) sum += w[i] *= Math.exp((lw[i] - maxL) * TEMPER);
+    for (let i = 0; i < n; i++) w[i] /= sum;
 
-    // Estimate: weighted mean and covariance.
+    this.estimate();
+    this.resample(world);
+  }
+
+  // Weighted mean and covariance of the cloud.
+  private estimate() {
+    const { x, y, w, n } = this;
     let mx = 0, my = 0;
     for (let i = 0; i < n; i++) {
-      w[i] /= sum;
       mx += w[i] * x[i];
       my += w[i] * y[i];
     }
@@ -293,8 +311,6 @@ export class Mcl {
     this.cov.xx = sxx;
     this.cov.yy = syy;
     this.cov.xy = sxy;
-
-    this.resample(world);
   }
 
   // Low-variance (systematic) resampling, O(n), then roughening.
