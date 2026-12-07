@@ -64,8 +64,12 @@ export default function Home() {
             </PreviewLink>{" "}
             (yc w24).
           </p>
+          <p data-reveal style={reveal(3)}>
+            and even more previously competing in vex robotics, breaking the world record in back-to-back
+            seasons, ranking #1 globally.
+          </p>
           {/* Only where the filter runs: a mouse that can hover. */}
-          <p data-reveal style={reveal(3)} className="hidden [@media(hover:hover)_and_(pointer:fine)]:block">
+          <p data-reveal style={reveal(4)} className="hidden [@media(hover:hover)_and_(pointer:fine)]:block">
             <WhatIsThis />
           </p>
         </div>
