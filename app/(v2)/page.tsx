@@ -3,7 +3,7 @@ import { Peralta } from "next/font/google";
 import PreviewLink from "./_components/PreviewLink";
 import Work from "./_components/work/Work";
 import WorkHeader from "./_components/work/WorkHeader";
-import ChromeLab from "./_components/chrome/ChromeLab";
+import AccentLab from "./_components/accent/AccentLab";
 import Socials from "./_components/Socials";
 import PhotoStack from "./_components/PhotoStack";
 import WhatIsThis from "./_components/WhatIsThis";
@@ -72,8 +72,8 @@ export default function Home() {
             decoding video stutters). */}
         <Work />
       </section>
-      {/* Prototype: chrome themes for the whole page (picker at the top). */}
-      <ChromeLab />
+      {/* Prototype: accent shades (picker at the top). */}
+      <AccentLab />
     </div>
   );
 }
