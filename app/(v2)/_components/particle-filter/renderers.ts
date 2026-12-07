@@ -114,6 +114,9 @@ class DensityCap {
 // Even spacing: Poisson-disk thinning. A particle is drawn only if no other
 // drawn particle is within `radius`, so the dots spread out evenly (blue
 // noise) instead of clumping and leaving gaps like a random sprinkle.
+// Minimum distance between drawn dots in the "Even" renderers.
+const EVEN_SPACING = 12; // px
+
 class PoissonThin {
   private grid = new Int32Array(0);
   private prev = new Uint8Array(0);
@@ -366,7 +369,7 @@ const halo: Renderer = {
 // 4. Even: the same trails, but the drawn dots are Poisson-disk thinned, so
 //    they sit evenly spaced (blue noise) rather than in random clumps.
 const evenLayer = new TrailLayer(0.12);
-const evenThin = new PoissonThin(7);
+const evenThin = new PoissonThin(EVEN_SPACING);
 const even: Renderer = {
   name: "Even",
   lingerMs: 700,
@@ -548,7 +551,7 @@ const fadeSized: Renderer = {
 //     filter locks on, under contour lines that stay, so a converged cloud
 //     reads as a clean outline.
 const efcLayer = new TrailLayer(0.12);
-const efcThin = new PoissonThin(7);
+const efcThin = new PoissonThin(EVEN_SPACING);
 const evenFadeContour: Renderer = {
   name: "Even + Fade + Contour",
   lingerMs: 1500,
