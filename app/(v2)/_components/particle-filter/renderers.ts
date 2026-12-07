@@ -406,22 +406,35 @@ function contourPath(ctx: CanvasRenderingContext2D, level: number) {
     }
   }
 }
-function drawContours(ctx: CanvasRenderingContext2D, s: Scene) {
+// Two contour lines. By default at 15% and 50% of the current peak, so
+// there are always two rings (and a spread-out cloud draws noise). With
+// `levels`, at fixed densities instead (particles per cell, after blur), so
+// the rings only exist where the filter is actually confident.
+function drawContours(
+  ctx: CanvasRenderingContext2D,
+  s: Scene,
+  levels?: { outer: number; inner: number },
+  alpha = 1
+) {
   contourField.update(s);
   let max = 0;
   for (const v of contourField.shown) if (v > max) max = v;
-  if (max <= 0.5) return;
+  const outer = levels ? levels.outer : max * 0.15;
+  const inner = levels ? levels.inner : max * 0.5;
+  if (max <= Math.max(0.5, outer) || alpha <= 0.01) return;
   ctx.lineWidth = 1.25;
   ctx.lineJoin = ctx.lineCap = "round";
   ctx.strokeStyle = s.fg;
-  ctx.globalAlpha = 0.35;
+  ctx.globalAlpha = 0.35 * alpha;
   ctx.beginPath();
-  contourPath(ctx, max * 0.15);
+  contourPath(ctx, outer);
   ctx.stroke();
-  ctx.globalAlpha = 0.8;
-  ctx.beginPath();
-  contourPath(ctx, max * 0.5);
-  ctx.stroke();
+  if (max > inner) {
+    ctx.globalAlpha = 0.8 * alpha;
+    ctx.beginPath();
+    contourPath(ctx, inner);
+    ctx.stroke();
+  }
 }
 const contour: Renderer = {
   name: "Contour",
@@ -559,4 +572,25 @@ const halftoneContour: Renderer = {
   },
 };
 
-export const RENDERERS: Renderer[] = [trails, gridTrails, halftone, ink, echo, fade, fadeSized, halo, even, contour, evenFadeContour, halftoneContour, tight, halftoneFade];
+// 15. Search -> Contour: evenly spaced dots while the filter searches; as it
+//     converges they fade out and contour rings at fixed densities appear
+//     and tighten. Spread out, nothing is dense enough for a ring (~0.04
+//     particles per cell vs ~16 at the peak when locked on).
+const CONTOUR_OUTER = 1.5; // particles per 6px cell, after blur
+const CONTOUR_INNER = 6;
+const scLayer = new TrailLayer(0.12);
+const scThin = new PoissonThin(EVEN_SPACING);
+const searchContour: Renderer = {
+  name: "Search → Contour",
+  lingerMs: 1500,
+  draw(ctx, s) {
+    const searching = confidenceFade(s);
+    const layer = scLayer.begin(ctx, s);
+    layer.globalAlpha = 0.4 * searching;
+    drawDots(layer, s, s.fg, 1.2, scThin.update(s));
+    scLayer.end(ctx, s);
+    drawContours(ctx, s, { outer: CONTOUR_OUTER, inner: CONTOUR_INNER }, 1 - searching);
+  },
+};
+
+export const RENDERERS: Renderer[] = [trails, gridTrails, halftone, ink, echo, fade, fadeSized, halo, even, contour, searchContour, evenFadeContour, halftoneContour, tight, halftoneFade];
