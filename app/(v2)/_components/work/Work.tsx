@@ -26,16 +26,6 @@ export default function Work() {
               <VideoTile src={w.video} label={w.title} controls={false} />
             </a>
             <p className="mt-6 text-sm leading-relaxed text-fg/70">{w.description}</p>
-            {w.link ? (
-              <a
-                href={w.link.href}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-3 inline-block text-sm underline decoration-fg/30 underline-offset-4 hover:decoration-fg"
-              >
-                {w.link.label} ↗
-              </a>
-            ) : null}
           </article>
         );
       })}
