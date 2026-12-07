@@ -4,7 +4,7 @@
 // closes without the delay; fade only with reduced motion), sized for a line.
 // It's a data-cloud-cover, so the particle cloud is erased over it while open.
 // With `image`, it's a card like PreviewLink's: the photo inset, the note as
-// its caption underneath (a narrower card for a portrait image, so it isn't
+// its caption underneath (a narrower card for a tall image, so it isn't
 // a screen tall). With `href`, the word is a link: in-app ones open without
 // the page wipe (used for /photos, which opens over the page); external ones
 // (http...) open in a new tab, with `icon` as a favicon badge like
@@ -30,7 +30,7 @@ export default function HoverNote({
   iconScale?: number;
   children: React.ReactNode;
 }) {
-  const portrait = !!image && image.height > image.width;
+  const portrait = !!image && image.height > image.width * 1.25;
   const linkClass =
     "underline decoration-fg/30 underline-offset-4 outline-none transition-colors hover:decoration-fg focus-visible:decoration-fg";
   return (
