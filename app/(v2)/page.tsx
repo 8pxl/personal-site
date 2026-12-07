@@ -1,6 +1,6 @@
 import { Peralta } from "next/font/google";
 import PreviewLink from "./_components/PreviewLink";
-import Work from "./_components/work/Work";
+import WorkLab from "./_components/work/lab/WorkLab";
 import WorkHeader from "./_components/work/WorkHeader";
 import Words from "./_components/words/Words";
 import Socials from "./_components/Socials";
@@ -123,7 +123,8 @@ export default function Home() {
         <WorkHeader />
         {/* Videos stay out of the load reveal (fading a layer with a
             decoding video stutters). */}
-        <Work />
+        {/* Prototype: layouts for more than four things (picker at the bottom). */}
+        <WorkLab />
       </section>
       <section aria-labelledby="photos" className="pb-40">
         <WorkHeader id="photos" title="photos" />
