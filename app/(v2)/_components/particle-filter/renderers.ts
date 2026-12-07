@@ -413,27 +413,29 @@ function contourPath(ctx: CanvasRenderingContext2D, level: number) {
     }
   }
 }
+function drawContours(ctx: CanvasRenderingContext2D, s: Scene) {
+  contourField.update(s);
+  let max = 0;
+  for (const v of contourField.shown) if (v > max) max = v;
+  if (max <= 0.5) return;
+  ctx.lineWidth = 1.25;
+  ctx.lineJoin = ctx.lineCap = "round";
+  ctx.strokeStyle = s.fg;
+  ctx.globalAlpha = 0.35;
+  ctx.beginPath();
+  contourPath(ctx, max * 0.15);
+  ctx.stroke();
+  ctx.globalAlpha = 0.8;
+  ctx.beginPath();
+  contourPath(ctx, max * 0.5);
+  ctx.stroke();
+}
 const contour: Renderer = {
   name: "Contour",
   lingerMs: 900,
   draw(ctx, s) {
     ctx.clearRect(0, 0, s.vw, s.vh);
-    contourField.update(s);
-    let max = 0;
-    for (const v of contourField.shown) if (v > max) max = v;
-    if (max > 0.5) {
-      ctx.lineWidth = 1.25;
-      ctx.lineJoin = ctx.lineCap = "round";
-      ctx.strokeStyle = s.fg;
-      ctx.globalAlpha = 0.35;
-      ctx.beginPath();
-      contourPath(ctx, max * 0.15);
-      ctx.stroke();
-      ctx.globalAlpha = 0.8;
-      ctx.beginPath();
-      contourPath(ctx, max * 0.5);
-      ctx.stroke();
-    }
+    drawContours(ctx, s);
     estimateDot(ctx, s, 3);
   },
 };
@@ -542,4 +544,22 @@ const fadeSized: Renderer = {
   },
 };
 
-export const RENDERERS: Renderer[] = [trails, gridTrails, halftone, ink, echo, fade, fadeSized, halo, even, contour, tight, halftoneFade];
+// 13. Even + Fade + Contour: evenly spaced trail dots that fade away as the
+//     filter locks on, under contour lines that stay, so a converged cloud
+//     reads as a clean outline.
+const efcLayer = new TrailLayer(0.12);
+const efcThin = new PoissonThin(7);
+const evenFadeContour: Renderer = {
+  name: "Even + Fade + Contour",
+  lingerMs: 1500,
+  draw(ctx, s) {
+    const layer = efcLayer.begin(ctx, s);
+    layer.globalAlpha = 0.4 * confidenceFade(s);
+    drawDots(layer, s, s.fg, 1.2, efcThin.update(s));
+    efcLayer.end(ctx, s);
+    drawContours(ctx, s);
+    estimateDot(ctx, s, 3);
+  },
+};
+
+export const RENDERERS: Renderer[] = [trails, gridTrails, halftone, ink, echo, fade, fadeSized, halo, even, contour, evenFadeContour, tight, halftoneFade];
