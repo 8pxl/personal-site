@@ -137,8 +137,8 @@ export default function PhotoStack() {
         deal!
           .fromTo(
             el,
-            { x: rest.x + side * 90, y: rest.y - 120, rotation: rest.rotation + side * 28, scale: 1.08 },
-            { ...rest, duration: 0.65, ease: "back.out(1.4)" },
+            { x: rest.x + side * 36, y: rest.y - 48, rotation: rest.rotation + side * 12, scale: 1.03 },
+            { ...rest, duration: 0.55, ease: "back.out(1.2)" },
             at
           )
           .fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "none" }, at);
