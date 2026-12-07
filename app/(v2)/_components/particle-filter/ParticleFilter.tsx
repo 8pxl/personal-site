@@ -187,10 +187,12 @@ export default function ParticleFilter() {
     let moved = false; // pointer moved since the last filter step
     let lastActivity = 0; // for renderers that keep fading after settling
     // "v2-kidnap" (KidnapWord, the word "unreliable"): throw the filter back
-    // to a uniform spread, shown at once. Done on the next tick.
-    let rescatter = false;
-    const onKidnap = () => {
-      rescatter = true;
+    // to a uniform spread within KIDNAP_RADIUS of the word, shown at once.
+    // Centred on the word, not the estimate: hovering it says the cursor is
+    // there, so the spread always covers the cursor. Done on the next tick.
+    let rescatter: { x: number; y: number } | null = null;
+    const onKidnap = (e: Event) => {
+      rescatter = (e as CustomEvent<{ x: number; y: number }>).detail ?? null;
     };
 
     const resize = () => {
@@ -235,7 +237,8 @@ export default function ParticleFilter() {
       } else ctx.clearRect(arrowBox.x, arrowBox.y, arrowBox.w, arrowBox.h);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
-      drawCloud(ctx, { vw, vh, dt, n: mcl.n, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects, covers: visibleCovers() });
+      const open = visibleCovers();
+      drawCloud(ctx, { vw, vh, dt, n: mcl.n, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects, covers: open });
 
       arrowBox = { x: 0, y: 0, w: 0, h: 0 };
       if (!present) {
@@ -263,6 +266,9 @@ export default function ParticleFilter() {
           py: drawY,
         });
         debugDrawn = true;
+        // Not over open pop-ups (awesome mode's own popover above all): the
+        // canvas sits above the page, so it would draw over the controls.
+        for (const r of open) ctx.clearRect(r.left, r.top, r.right - r.left, r.bottom - r.top);
       }
       if (overPanel) return;
       // Solid, at full strength: the cloud's drawing leaves the context's
