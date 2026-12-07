@@ -2,8 +2,8 @@
 // see where it is. All it gets is:
 //   - odometry: the frame-to-frame mouse delta, corrupted with noise
 //     (dead reckoning), and
-//   - BEAMS time-of-flight range readings, cast from the true cursor in fixed
-//     directions, that stop at text on the page or the edge of the screen.
+//   - a few time-of-flight range readings (BEAM_ANGLES), cast from the true
+//     cursor in fixed directions, that stop at text or the edge of the screen.
 //
 // Performance: particles never raycast. Each reading is scored with a
 // likelihood field (Thrun, Probabilistic Robotics 6.4; what ROS AMCL uses): a
@@ -12,16 +12,15 @@
 // lookups. The grid is rebuilt only when the obstacles move (scroll, resize,
 // layout), with an O(cells) exact distance transform. No allocation per frame.
 
-export const BEAMS = 16;
+// Beam directions in radians (0 = right, PI / 2 = down). Two orthogonal beams
+// pin down x and y only where the walls/text make them unambiguous, so the
+// filter converges slowly and visibly. Use [Math.PI / 2] for a single beam.
+const BEAM_ANGLES = [0, Math.PI / 2];
+export const BEAMS = BEAM_ANGLES.length;
 export const MAX_RANGE = 1400; // px; longer readings count as "no return"
 
-export const BEAM_COS = new Float32Array(BEAMS);
-export const BEAM_SIN = new Float32Array(BEAMS);
-for (let b = 0; b < BEAMS; b++) {
-  const a = (b / BEAMS) * Math.PI * 2;
-  BEAM_COS[b] = Math.cos(a);
-  BEAM_SIN[b] = Math.sin(a);
-}
+export const BEAM_COS = new Float32Array(BEAM_ANGLES.map(Math.cos));
+export const BEAM_SIN = new Float32Array(BEAM_ANGLES.map(Math.sin));
 
 // ---- random numbers ----------------------------------------------------------
 // xorshift32 plus a precomputed table of standard normals: a few ns per draw.
@@ -181,9 +180,8 @@ export class World {
 
 // ---- the filter -----------------------------------------------------------------
 
-// Readings are not independent (neighbouring beams see the same box), so the
-// summed log-likelihood is tempered; otherwise the cloud collapses onto a few
-// particles after one update.
+// The summed log-likelihood is tempered so each reading only nudges the
+// cloud: lower = slower, more visible convergence.
 const TEMPER = 0.35;
 // Augmented MCL: short- and long-run averages of the measurement likelihood.
 // When the short one drops below the long one (the cursor jumped, e.g. left

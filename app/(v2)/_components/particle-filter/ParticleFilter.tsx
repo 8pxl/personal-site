@@ -60,6 +60,16 @@ export default function ParticleFilter() {
     let mapDirty = true;
     let lastScroll = NaN;
     let scattered = false;
+    // Hold off while the intro covers the page, so the filter doesn't
+    // converge out of sight; it starts from a uniform spread on reveal.
+    const intro = document.querySelector(".intro");
+    let active = !intro || getComputedStyle(intro).display === "none";
+    const onIntroEnd = (e: AnimationEvent) => {
+      if (e.animationName !== "intro-out") return;
+      active = true;
+      scattered = false;
+      kidnapped = true;
+    };
 
     const resize = () => {
       vw = window.innerWidth;
@@ -132,6 +142,7 @@ export default function ParticleFilter() {
     // Runs on GSAP's ticker, after ScrollSmoother has moved the content this
     // frame. Does nothing at all unless the cursor moved or the page scrolled.
     const tick = () => {
+      if (!active) return;
       const scroll = ScrollSmoother.get()?.scrollTop() ?? window.scrollY;
       if (scroll !== lastScroll) {
         lastScroll = scroll;
@@ -196,6 +207,7 @@ export default function ParticleFilter() {
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onMove, { passive: true });
     document.documentElement.addEventListener("pointerleave", onLeave);
+    document.addEventListener("animationend", onIntroEnd);
     const ro = new ResizeObserver(() => { mapDirty = true; });
     if (root) ro.observe(root);
     document.fonts?.ready.then(() => { mapDirty = true; });
@@ -207,6 +219,7 @@ export default function ParticleFilter() {
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("pointerleave", onLeave);
+      document.removeEventListener("animationend", onIntroEnd);
     };
   }, []);
 
