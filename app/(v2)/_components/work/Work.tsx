@@ -66,8 +66,11 @@ export default function Work() {
   );
 
   return (
+    // Hover only follows a mouse: a finger "leaves" as soon as it lifts,
+    // which would clear the selection a tap just made. Taps select through
+    // the titles' click instead.
     <div
-      onPointerLeave={() => setActive(null)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setActive(null);
       }}
@@ -80,7 +83,7 @@ export default function Work() {
               target="_blank"
               rel="noreferrer"
               aria-label={`${w.title}: open ${w.link?.label ?? "video"}`}
-              onPointerEnter={() => setActive(i)}
+              onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}
               onFocus={() => setActive(i)}
               className={`block rounded-xl outline-none transition-opacity duration-300 ease-out ${active === null || i === active ? "" : "opacity-35"}`}
             >
@@ -90,20 +93,22 @@ export default function Work() {
         ))}
       </div>
 
-      <div className="mt-6 grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-8">
+      {/* Narrow screens: the titles wrap in a row like tabs, the description
+          under them. From sm: titles in a column on the left. */}
+      <div className="mt-6 grid grid-cols-1 gap-y-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] sm:gap-x-8 sm:gap-y-0">
         {/* Each title's hit area is the full column width and the rows touch
             (padding, not gaps), so there's no dead space between them. -my
             keeps the first title level with the description. */}
-        <ul className="-my-[3px] flex flex-col">
+        <ul className="flex flex-wrap gap-x-4 sm:-my-[3px] sm:flex-col sm:gap-x-0">
           {WORK.map((w, i) => (
             <li key={w.title}>
               <button
                 type="button"
-                onPointerEnter={() => setActive(i)}
+                onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}
                 onFocus={() => setActive(i)}
                 onClick={() => setActive(i)}
                 aria-pressed={i === active}
-                className={`block w-full py-[3px] text-left font-medium transition-colors duration-150 outline-none focus-visible:underline focus-visible:underline-offset-4 ${
+                className={`block py-[3px] text-left [touch-action:manipulation] sm:w-full font-medium transition-colors duration-150 outline-none focus-visible:underline focus-visible:underline-offset-4 ${
                   i === active ? "text-accent" : "text-fg/40 hover:text-fg/70"
                 }`}
               >
