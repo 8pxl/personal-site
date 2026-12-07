@@ -121,9 +121,9 @@ export default function PhotoStack() {
       cards[card]!.style.zIndex = String(slot);
       gsap.set(cards[card], pose(slot));
     });
-    // After the text above has started revealing (from 0.1s, staggering in
+    // After the text above has started revealing (from 0.2s, staggering in
     // over ~0.25s), keeping the page's top-to-bottom order.
-    const deal = gsap.timeline({ delay: 0.3 });
+    const deal = gsap.timeline({ delay: 0.4 });
     order.current.forEach((card, slot) => {
       const el = cards[card]!;
       const at = slot * 0.14;

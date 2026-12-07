@@ -41,7 +41,7 @@ html:has(.v2) {
 
 /* Page-load entrance: each [data-reveal] block (all text) fades in out of a
    slight blur while sliding up a little, top to bottom (--i is its order),
-   with a strong ease-out, starting 100ms after load. The fade runs 300ms
+   with a strong ease-out, starting 200ms after load. The fade runs 300ms
    longer than the slide and blur. Pure CSS, so it plays the moment the HTML arrives,
    before (and independent of) any JavaScript: on a slow network the text
    shows straight away. The blur repaints while it runs, but it's a few short
@@ -66,7 +66,7 @@ html:has(.v2) {
   animation:
     reveal 700ms cubic-bezier(0.23, 1, 0.32, 1) backwards,
     reveal-fade 1000ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
-  animation-delay: calc(100ms + var(--i, 0) * 80ms);
+  animation-delay: calc(200ms + var(--i, 0) * 80ms);
 }
 
 @media (prefers-reduced-motion: reduce) {

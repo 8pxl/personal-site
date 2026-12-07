@@ -28,7 +28,7 @@ export default function PopIn({ className, children }: { className?: string; chi
 
     const play = () => {
       if (tl) return;
-      tl = gsap.timeline({ delay: 0.1 }); // with the rest of the page's intro
+      tl = gsap.timeline({ delay: 0.2 }); // with the rest of the page's intro
       if (reduce) {
         tl.to(items, { opacity: 1, duration: 0.3, stagger: { each: STAGGER, from: "end" }, ease: "power1.out" });
         return;
