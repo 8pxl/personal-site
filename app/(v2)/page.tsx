@@ -8,6 +8,7 @@ import ThemeToggle from "./_components/theme/ThemeToggle";
 import PhotoStack from "./_components/PhotoStack";
 import PhotoCarousel from "./_components/photos/PhotoCarousel";
 import WhatIsThis from "./_components/WhatIsThis";
+import AwesomeMode from "./_components/AwesomeMode";
 import HoverNote from "./_components/HoverNote";
 
 
@@ -134,6 +135,9 @@ export default function Home() {
           {/* Only where the filter runs: a mouse that can hover. */}
           <p data-reveal style={reveal(4)} className="hidden [@media(hover:hover)_and_(pointer:fine)]:block">
             <WhatIsThis />
+            <span className="ml-5">
+              <AwesomeMode />
+            </span>
           </p>
         </div>
       </header>
