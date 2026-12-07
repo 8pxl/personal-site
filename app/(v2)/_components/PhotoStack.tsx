@@ -124,7 +124,9 @@ export default function PhotoStack() {
     });
     let deal: gsap.core.Timeline | null = null;
     const stopDeal = whenRevealed(() => {
-      deal = gsap.timeline();
+      // After the text above has started revealing (it staggers in over
+      // ~0.25s), keeping the page's top-to-bottom order.
+      deal = gsap.timeline({ delay: 0.35 });
       order.current.forEach((card, slot) => {
         const el = cards[card]!;
         const at = slot * 0.14;
