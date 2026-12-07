@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Peralta } from "next/font/google";
+import PreviewLink from "./_components/PreviewLink";
 
 // Display face for the name. Self-hosted by next/font at build time.
 const peralta = Peralta({ weight: "400", subsets: ["latin"] });
@@ -16,7 +17,25 @@ export default function Home() {
             takes photos
           </p>
           <p className="text-fg/60">
-            currently studying cs at georgia tech, previously working at respan (yc w24).
+            currently studying cs at{" "}
+            <PreviewLink
+              href="https://www.gatech.edu"
+              icon="/links/gatech-icon.png"
+              preview="/links/gatech-preview.jpg"
+              previewAlt="Georgia Tech"
+            >
+              georgia tech
+            </PreviewLink>
+            , previously working at{" "}
+            <PreviewLink
+              href="https://www.respan.ai"
+              icon="/links/respan-icon.png"
+              preview="/links/respan-preview.jpg"
+              previewAlt="Respan: route, monitor, and evaluate every agent run"
+            >
+              respan
+            </PreviewLink>{" "}
+            (yc w24).
           </p>
         </div>
       </header>
