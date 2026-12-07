@@ -29,6 +29,11 @@ const ODO_BIAS_TAU = 8; // s
 // Drawn dots trail their particles by this time constant, so resampling and
 // injection read as particles flowing rather than teleporting.
 const GLIDE_TAU = 0.12; // s
+// Search after the cursor comes back from outside the window: the cloud
+// random-walks outward from where it was (~SEARCH_RATE px rms after 1s,
+// growing with sqrt(time)) until a particle explains every reading this well.
+const SEARCH_RATE = 200; // px / sqrt(s)
+const FOUND_FIT = 0.5;
 
 // One step of an Ornstein-Uhlenbeck process: a value that wanders randomly
 // but is pulled back toward zero, with spread `sigma` and memory `tau`.
@@ -101,10 +106,13 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
     let vw = 0, vh = 0;
     let mouseX = 0, mouseY = 0, lastX = 0, lastY = 0;
     let present = false; // cursor inside the window
-    // No cursor position yet: the first movement has no odometry. Later exits
-    // and re-entries (window blur, cursor leaving) keep the particles where
-    // they are; the jump between positions is applied as ordinary odometry.
+    // The next movement is a jump the odometry didn't see: the first one ever
+    // (particles are already uniform), or a return from outside the window.
     let kidnapped = true;
+    let everPresent = false;
+    // Lost the cursor (it came back from outside the window): the cloud stays
+    // where it was and spreads outward until the readings find it.
+    let searching = false;
     let mapDirty = true;
     let lastScroll = NaN;
     let scattered = false;
@@ -176,7 +184,8 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
         lastScroll = scroll;
         mapDirty = true;
       }
-      const step = present && (moved || mapDirty);
+      // A search keeps stepping even while the cursor is still.
+      const step = present && (moved || mapDirty || searching);
       const now = performance.now();
       if (step || !settled) lastActivity = now;
       const lingering = now - lastActivity < (rendererRef.current.lingerMs ?? 0);
@@ -201,6 +210,7 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
           dx = dy = 0;
           kidnapped = false;
         }
+        if (searching) mcl.diffuse(SEARCH_RATE * Math.sqrt(dt), vw, vh);
         lastX = mouseX;
         lastY = mouseY;
         odoBiasX = ou(odoBiasX, ODO_BIAS, ODO_BIAS_TAU, dt);
@@ -221,6 +231,7 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
           ranges[b] = Math.max(0, t + rangeBias[b] + gauss() * (RANGE_NOISE + RANGE_NOISE_PER_PX * t));
         }
         mcl.correct(world, ranges, valid);
+        if (searching && mcl.bestFit > FOUND_FIT) searching = false;
       }
 
       settled = glide(dt);
@@ -231,6 +242,14 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
       mouseX = e.clientX;
       mouseY = e.clientY;
       moved = true;
+      if (!present) {
+        // Coming back from outside the window: no odometry for the jump.
+        // The first entry ever starts from the uniform spread; later ones
+        // keep the cloud and search outward from it.
+        kidnapped = true;
+        searching = everPresent;
+        everPresent = true;
+      }
       present = true;
     };
     // Click anywhere (but on a link or control) to throw the filter back to
@@ -239,11 +258,17 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
       if (e.button !== 0 || !scattered) return;
       if ((e.target as Element | null)?.closest("a, button, input, textarea, select, label, [role='button']")) return;
       mcl.scatter(vw, vh);
+      searching = false; // already as spread out as it gets
       settled = false;
     };
     const onLeave = () => {
       present = false;
-      settled = false; // let the dots finish gliding, then redraw without the estimate
+      settled = false; // let the dots finish gliding
+    };
+    // Switching tabs or windows also loses the cursor: whatever position it
+    // comes back at is a jump the odometry didn't see.
+    const onVisibility = () => {
+      if (document.hidden) onLeave();
     };
 
     resize();
@@ -251,6 +276,8 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
     window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("click", onClick);
     document.documentElement.addEventListener("pointerleave", onLeave);
+    window.addEventListener("blur", onLeave);
+    document.addEventListener("visibilitychange", onVisibility);
     document.addEventListener("animationend", onIntroEnd);
     const ro = new ResizeObserver(() => { mapDirty = true; });
     if (root) ro.observe(root);
@@ -265,6 +292,8 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("click", onClick);
       document.documentElement.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener("blur", onLeave);
+      document.removeEventListener("visibilitychange", onVisibility);
       document.removeEventListener("animationend", onIntroEnd);
     };
   }, []);

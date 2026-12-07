@@ -135,6 +135,9 @@ export class Mcl {
   // Tunable at runtime (see ERR_SIGMA and TEMPER above).
   errSigma = ERR_SIGMA;
   temper = TEMPER;
+  // How well the best particle explains the last readings: its per-beam
+  // likelihood, 1 = every beam exactly as expected, ~0.05 = nothing matches.
+  bestFit = 0;
   // Weighted mean and covariance of the cloud: the position estimate.
   mean = { x: 0, y: 0 };
   cov = { xx: 0, yy: 0, xy: 0 };
@@ -185,6 +188,17 @@ export class Mcl {
     }
   }
 
+  // Search: an extra random walk of `sd` px per particle, so a cloud that's
+  // lost the cursor spreads outward from where it was until the readings
+  // find it again.
+  diffuse(sd: number, width: number, height: number) {
+    const { x, y, n } = this;
+    for (let i = 0; i < n; i++) {
+      x[i] = Math.min(width - 1, Math.max(0, x[i] + gauss() * sd));
+      y[i] = Math.min(height - 1, Math.max(0, y[i] + gauss() * sd));
+    }
+  }
+
   // Measurement update, then resample. `ranges[b]` is beam b's reading, valid
   // where `valid[b]` is 1.
   correct(world: World, ranges: Float32Array, valid: Uint8Array) {
@@ -204,6 +218,7 @@ export class Mcl {
       lw[i] = l;
       if (l > maxL) maxL = l;
     }
+    this.bestFit = Math.exp(maxL / beams);
 
     let sum = 0;
     for (let i = 0; i < n; i++) sum += w[i] *= Math.exp((lw[i] - maxL) * this.temper);
