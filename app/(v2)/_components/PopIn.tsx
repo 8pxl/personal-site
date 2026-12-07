@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef } from "react";
 // parabola, as if tossed off an invisible conveyor belt. Horizontal speed is
 // constant (linear), height follows gravity (decelerating up, accelerating
 // down), and it turns from -45deg to upright on the way, landing with a small
-// hop. Left to right, ~90ms apart.
+// hop. The rightmost lands first (first off the belt), ~90ms apart.
 //
 // Children start hidden (CSS, so there's no flash before hydration). On a
 // first visit it waits for the bouncing-ball intro to hand over to the page;
@@ -32,11 +32,11 @@ export default function PopIn({ className, children }: { className?: string; chi
       if (tl) return;
       tl = gsap.timeline();
       if (reduce) {
-        tl.to(items, { opacity: 1, duration: 0.3, stagger: STAGGER, ease: "power1.out" });
+        tl.to(items, { opacity: 1, duration: 0.3, stagger: { each: STAGGER, from: "end" }, ease: "power1.out" });
         return;
       }
       items.forEach((item, i) => {
-        const at = i * STAGGER;
+        const at = (items.length - 1 - i) * STAGGER;
         // Across at constant speed, turning upright.
         tl!.fromTo(item, { x: -DISTANCE, rotation: -45 }, { x: 0, rotation: 0, duration: JUMP, ease: "none" }, at);
         tl!.fromTo(item, { opacity: 0 }, { opacity: 1, duration: JUMP * 0.3, ease: "none" }, at);
