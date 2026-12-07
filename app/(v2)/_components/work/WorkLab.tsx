@@ -6,7 +6,7 @@ import { VARIANTS } from "./variants";
 import "./picker.css";
 
 // Prototype harness: the work list with a picker to flip between caption
-// layouts. Keys 1-5 or left/right; the choice persists in ?w=N.
+// layouts. Keys 1-9 / 0 (for the 10th) or left/right; persists in ?w=N.
 export default function WorkLab() {
   const [current, setCurrent] = useState(0);
   const [mounted, setMounted] = useState(false);
@@ -52,7 +52,7 @@ export default function WorkLab() {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const n = VARIANTS.length;
-      const num = parseInt(e.key, 10);
+      const num = e.key === "0" ? 10 : parseInt(e.key, 10);
       if (num >= 1 && num <= n) setCurrent(num - 1);
       else if (e.key === "ArrowRight") setCurrent((c) => (c + 1) % n);
       else if (e.key === "ArrowLeft") setCurrent((c) => (c - 1 + n) % n);

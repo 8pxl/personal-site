@@ -1,8 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Peralta } from "next/font/google";
 import VideoTile from "../VideoTile";
 import { WORK, type Work } from "./data";
+
+const peralta = Peralta({ weight: "400", subsets: ["latin"] });
 
 // Prototype: five ways to caption the work videos. Same content, different
 // layout / interaction. Picked between with WorkLab's picker.
@@ -166,10 +169,167 @@ export function Strip() {
   );
 }
 
+// 6. Margin notes: the caption sits in the wide empty margin to the left of
+//    each video (from 1024px up); narrower screens get it underneath.
+export function MarginNotes() {
+  return (
+    <div className="flex flex-col gap-10">
+      {WORK.map((w) => (
+        <article key={w.title} className="relative">
+          <aside className="absolute top-1 right-[calc(100%+2.5rem)] hidden w-52 text-right lg:block">
+            <h3 className="font-medium">{w.title}</h3>
+            <p className="mt-0.5 text-sm text-fg/50">{w.kind}</p>
+            <p className="mt-3 text-sm leading-relaxed text-fg/70">{w.description}</p>
+            <OutLink w={w} className="mt-2 inline-block" />
+          </aside>
+          <VideoTile src={w.video} label={w.title} />
+          <div className="mt-3 lg:hidden">
+            <Meta w={w} />
+            <p className="mt-2 text-sm leading-relaxed text-fg/70">{w.description}</p>
+            <OutLink w={w} className="mt-2 inline-block" />
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+// 7. Editorial: a big index number, the video, then a split row: title and
+//    kind on the left, description on the right, like a magazine spread.
+export function Editorial() {
+  return (
+    <div className="flex flex-col gap-16">
+      {WORK.map((w, i) => (
+        <article key={w.title}>
+          <VideoTile src={w.video} label={w.title} />
+          <div className="mt-5 grid gap-3 md:grid-cols-[1fr_2fr] md:gap-8">
+            <div>
+              <span className="text-sm text-fg/40 tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+              <h3 className="mt-1 text-xl font-medium">{w.title}</h3>
+              <p className="mt-0.5 text-sm text-fg/50">{w.kind}</p>
+            </div>
+            <div>
+              <p className="text-sm leading-relaxed text-fg/70">{w.description}</p>
+              <OutLink w={w} className="mt-3 inline-block" />
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+// 8. Preview list: one player on top, a list of projects below. Hovering or
+//    focusing (or tapping) a row puts its video in the player and its
+//    description under the row.
+export function PreviewList() {
+  const [active, setActive] = useState(0);
+  const w = WORK[active];
+  return (
+    <div>
+      <VideoTile key={w.video} src={w.video} label={w.title} />
+      <ul className="mt-6 border-t border-fg/15">
+        {WORK.map((item, i) => {
+          const on = i === active;
+          return (
+            <li key={item.title} className="border-b border-fg/15">
+              <button
+                type="button"
+                aria-pressed={on}
+                onMouseEnter={() => setActive(i)}
+                onFocus={() => setActive(i)}
+                onClick={() => setActive(i)}
+                className={`flex w-full items-baseline justify-between gap-4 py-3 text-left outline-none transition-colors duration-150 ${on ? "text-fg" : "text-fg/45 hover:text-fg/80"}`}
+              >
+                <span className="font-medium">{item.title}</span>
+                <span className="text-sm">{item.kind}</span>
+              </button>
+              {on ? (
+                <div className="pb-4">
+                  <p className="text-sm leading-relaxed text-fg/70">{item.description}</p>
+                  <OutLink w={item} className="mt-2 inline-block" />
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+// 9. Tabs: project names as tabs; one video and its caption at a time.
+//    (For production, Base UI's Tabs would handle the arrow-key roving.)
+export function Tabs() {
+  const [active, setActive] = useState(0);
+  const id = useId();
+  const w = WORK[active];
+  return (
+    <div>
+      <div role="tablist" aria-label="Projects" className="flex flex-wrap gap-2">
+        {WORK.map((item, i) => {
+          const on = i === active;
+          return (
+            <button
+              key={item.title}
+              type="button"
+              role="tab"
+              id={`${id}-tab-${i}`}
+              aria-selected={on}
+              aria-controls={`${id}-panel`}
+              onClick={() => setActive(i)}
+              className={`rounded-full border px-3.5 py-1.5 text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/40 ${on ? "border-fg bg-fg text-bg" : "border-fg/15 text-fg/70 hover:border-fg/40"}`}
+            >
+              {item.title}
+            </button>
+          );
+        })}
+      </div>
+      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${active}`} className="mt-5">
+        <VideoTile key={w.video} src={w.video} label={w.title} />
+        <Meta w={w} className="mt-4" />
+        <p className="mt-2 text-sm leading-relaxed text-fg/70">{w.description}</p>
+        <OutLink w={w} className="mt-2 inline-block" />
+      </div>
+    </div>
+  );
+}
+
+// 10. Polaroid: each video framed like the photo prints, title written on the
+//     frame, slightly tilted, description underneath. Matches the pile above.
+export function Polaroid() {
+  return (
+    <div className="flex flex-col gap-14">
+      {WORK.map((w, i) => (
+        <article key={w.title}>
+          <div
+            className={`bg-white p-3 pb-4 shadow-[0_1px_2px_rgba(27,25,23,0.12),0_10px_28px_rgba(27,25,23,0.14)] ${i % 2 ? "rotate-[0.6deg]" : "-rotate-[0.6deg]"}`}
+          >
+            <div className="overflow-hidden">
+              <VideoTile src={w.video} label={w.title} />
+            </div>
+            <div className="mt-3 flex items-baseline justify-between gap-4 px-1">
+              <h3 className={`${peralta.className} text-lg`}>{w.title}</h3>
+              <span className="text-sm text-fg/45">{w.kind}</span>
+            </div>
+          </div>
+          <p className="mt-5 text-sm leading-relaxed text-fg/70">{w.description}</p>
+          <OutLink w={w} className="mt-2 inline-block" />
+        </article>
+      ))}
+    </div>
+  );
+}
+
 export const VARIANTS = [
   { name: "Placard", Component: Placard },
   { name: "Zig-zag", Component: ZigZag },
   { name: "Hover reveal", Component: HoverReveal },
   { name: "Index", Component: Index },
   { name: "Strip", Component: Strip },
+  { name: "Margin notes", Component: MarginNotes },
+  { name: "Editorial", Component: Editorial },
+  { name: "Preview list", Component: PreviewList },
+  { name: "Tabs", Component: Tabs },
+  { name: "Polaroid", Component: Polaroid },
 ];
