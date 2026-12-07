@@ -346,6 +346,9 @@ export default function ParticleFilter() {
       if (rescatterAt && now >= rescatterAt) {
         rescatterAt = 0;
         mcl.scatter(vw, vh);
+        // The new spread shows at once, not gliding out from the old spot.
+        drawX.set(mcl.x.subarray(0, mcl.n));
+        drawY.set(mcl.y.subarray(0, mcl.n));
         searching = false;
         settled = false;
       }

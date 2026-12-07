@@ -37,8 +37,15 @@ export default function Home() {
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">
           <p data-reveal style={reveal(1)}>
             {/* Hovering "unreliable" kidnaps the cursor estimate (see
-                KIDNAP_HOLD in ParticleFilter.tsx). */}
-            builds reliably <span data-kidnap="">unreliable</span>{" "}
+                KIDNAP_HOLD in ParticleFilter.tsx). Dotted underline like the
+                notes, so it reads as hoverable; it grows while hovered. */}
+            builds reliably{" "}
+            <span
+              data-kidnap=""
+              className="inline-block underline decoration-fg/40 decoration-dotted underline-offset-4 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:scale-110 motion-reduce:transition-none"
+            >
+              unreliable
+            </span>{" "}
             <HoverNote
               id="robot-note"
               note="a robot i'm particularly proud of"
