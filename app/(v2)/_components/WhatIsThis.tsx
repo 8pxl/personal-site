@@ -10,7 +10,8 @@ import AwesomeMode from "./AwesomeMode";
 // It holds a control, so it takes the pointer while open (and only then),
 // with an invisible bridge over the gap under the trigger so moving down
 // into it doesn't close it; Tab from the trigger reaches the switch and
-// keeps it open (focus-within).
+// keeps it open (focus-within). While awesome mode is on it stays open
+// (v2.css), holding the sliders.
 // It's a data-cloud-cover, so the cloud fades over it (like behind text) while it's open.
 export default function WhatIsThis() {
   return (
@@ -24,6 +25,7 @@ export default function WhatIsThis() {
       </button>
       <span
         data-cloud-cover=""
+        data-awesome-card=""
         className="pointer-events-none invisible absolute top-full left-0 z-30 mt-3 w-80 origin-top-left scale-[0.97] rounded-2xl border border-fg/10 bg-surface p-2 text-left opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.16)] transition-[opacity,scale,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] before:absolute before:inset-x-0 before:-top-3 before:h-3 before:content-[''] group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-150 motion-reduce:scale-100"
       >
         <span id="what-is-this" className="block">
@@ -40,8 +42,8 @@ export default function WhatIsThis() {
             </span>
           </span>
         </span>
-        <span className="mx-2 mb-1 flex border-t border-fg/10 pt-2.5 pb-1.5 text-sm">
-          <AwesomeMode className="w-full flex-row-reverse justify-between" />
+        <span className="mx-2 mb-1 block border-t border-fg/10 pt-2.5 pb-1.5">
+          <AwesomeMode />
         </span>
       </span>
     </span>

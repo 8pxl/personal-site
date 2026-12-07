@@ -103,8 +103,19 @@ html:has(.v2) {
   }
 }
 
-/* Awesome mode's panel (AwesomeMode.tsx) sits above the cursor canvas, so
-   the dot can't show there: the real cursor does instead. */
+/* The "where is my cursor?" tooltip stays open while awesome mode is on
+   (its sliders are in it). Unlayered, so it beats the tooltip's own
+   hidden-until-hover utilities. */
+[data-awesome-card]:has([data-awesome="on"]) {
+  visibility: visible;
+  opacity: 1;
+  scale: 1;
+  pointer-events: auto;
+}
+
+/* Over awesome mode's controls (AwesomeMode.tsx) the real cursor shows
+   instead of the estimate's dot (ParticleFilter skips the dot there):
+   sliders want a pointer that's where it says it is. */
 @media (hover: hover) and (pointer: fine) {
   html:has(.v2) [data-mcl-panel],
   html:has(.v2) [data-mcl-panel] * {

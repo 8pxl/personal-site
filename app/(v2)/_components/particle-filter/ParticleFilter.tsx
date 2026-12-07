@@ -214,6 +214,8 @@ export default function ParticleFilter() {
     const RING = 3; // px
     const HOVER_TAU = 0.06; // s
     let overClickable = false;
+    // Over awesome mode's controls: the real cursor shows there, not the dot.
+    let overPanel = false;
     let hoverT = 0;
 
     // Awesome mode's debug view (debug.ts) draws over the whole canvas, so
@@ -256,6 +258,7 @@ export default function ParticleFilter() {
         });
         debugDrawn = true;
       }
+      if (overPanel) return;
       // Solid, at full strength: the cloud's drawing leaves the context's
       // alpha at whatever the rings faded to, so reset it first.
       ctx.globalAlpha = 1;
@@ -433,6 +436,7 @@ export default function ParticleFilter() {
       mouseX = e.clientX;
       mouseY = e.clientY;
       overClickable = !!(e.target as Element | null)?.closest?.(CLICKABLE);
+      overPanel = !!(e.target as Element | null)?.closest?.("[data-mcl-panel]");
       moved = true;
       if (!present) {
         // Coming back from outside the window: no odometry for the jump.
