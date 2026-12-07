@@ -52,7 +52,8 @@ export default function Home() {
             </PreviewLink>{" "}
             (yc w24).
           </p>
-          <p>
+          {/* Only where the filter runs: a mouse that can hover. */}
+          <p className="hidden [@media(hover:hover)_and_(pointer:fine)]:block">
             <WhatIsThis />
           </p>
         </div>

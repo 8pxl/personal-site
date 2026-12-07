@@ -1,12 +1,13 @@
 // "what is following my mouse?" with a tooltip explaining the particle filter.
-// Only shown where the filter runs (a mouse that can hover). The tooltip opens
+// The page only shows it where the filter runs (a mouse that can hover). The
+// tooltip opens
 // on hover or keyboard focus after 150ms (so passing over doesn't flash it),
 // scaling from 97% out of its top-left corner (where the trigger is) with a
 // strong ease-out; it closes without the delay. Reduced motion: fade only.
 // It's a data-cloud-cover, so the cloud is erased over it while it's open.
 export default function WhatIsThis() {
   return (
-    <span className="group relative hidden [@media(hover:hover)_and_(pointer:fine)]:inline-block">
+    <span className="group relative inline-block">
       <button
         type="button"
         aria-describedby="what-is-this"
