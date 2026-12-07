@@ -497,4 +497,20 @@ const echo: Renderer = {
   },
 };
 
-export const RENDERERS: Renderer[] = [trails, halftone, ink, echo, fade, halo, even, contour, tight, halftoneFade];
+// 11. Grid trails: Trails' fade and timing, but the dots are snapped to the
+//     halftone grid and sized by the particle count in each cell. The density
+//     barely eases (30ms), so the trail comes from the fading layer alone.
+const gridTrailsLayer = new TrailLayer(0.12);
+const gridTrailsField = new DensityField(HALFTONE_CELL, 0, 0.03);
+const gridTrails: Renderer = {
+  name: "Grid trails",
+  lingerMs: 700,
+  draw(ctx, s) {
+    const layer = gridTrailsLayer.begin(ctx, s);
+    drawHalftone(layer, s, 0.35, gridTrailsField);
+    gridTrailsLayer.end(ctx, s);
+    estimateDot(ctx, s, 3);
+  },
+};
+
+export const RENDERERS: Renderer[] = [trails, gridTrails, halftone, ink, echo, fade, halo, even, contour, tight, halftoneFade];
