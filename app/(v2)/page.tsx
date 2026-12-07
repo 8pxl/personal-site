@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Peralta } from "next/font/google";
 import PreviewLink from "./_components/PreviewLink";
 import Work from "./_components/work/Work";
+import WorkHeader from "./_components/work/WorkHeader";
 import ChromeLab from "./_components/chrome/ChromeLab";
 import Socials from "./_components/Socials";
 import PhotoStack from "./_components/PhotoStack";
@@ -66,8 +67,7 @@ export default function Home() {
       </header>
       <PhotoStack />
       <section aria-labelledby="work" className="mt-56 pb-56">
-        <h2 id="work" className="text-lg font-medium">work</h2>
-        <hr className="v2-divider mt-3 mb-20 border-fg/15" />
+        <WorkHeader />
         {/* Videos stay out of the load reveal (fading a layer with a
             decoding video stutters). */}
         <Work />
