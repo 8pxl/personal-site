@@ -5,7 +5,7 @@ import VideoTile from "../VideoTile";
 import { WORK } from "./data";
 
 // Gap between tiles. The sliding border's offsets are computed from it.
-const GAP = "1.25rem";
+const GAP = "0.5rem";
 
 // The work section: every clip on screen at once in a 2-wide grid, then a
 // two-column section underneath with the titles on the left and the active
@@ -48,11 +48,11 @@ export default function Work() {
             transform: `translate(calc(${col} * (100% + ${GAP})), calc(${row} * (100% + ${GAP})))`,
           }}
         >
-          <div className="absolute -inset-1.5 rounded-[18px] border-2 border-fg" />
+          <div className="absolute -inset-1 rounded-2xl border-2 border-accent" />
         </div>
       </div>
 
-      <div className="mt-12 grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-8">
+      <div className="mt-6 grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-8">
         <ul className="flex flex-col gap-1.5">
           {WORK.map((w, i) => (
             <li key={w.title}>
@@ -63,7 +63,7 @@ export default function Work() {
                 onClick={() => setActive(i)}
                 aria-pressed={i === active}
                 className={`text-left font-medium transition-colors duration-150 outline-none focus-visible:underline focus-visible:underline-offset-4 ${
-                  i === active ? "text-fg" : "text-fg/40 hover:text-fg/70"
+                  i === active ? "text-accent" : "text-fg/40 hover:text-fg/70"
                 }`}
               >
                 {w.title}
