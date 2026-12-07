@@ -89,7 +89,10 @@ export default function Work() {
       </div>
 
       <div className="mt-6 grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-8">
-        <ul className="flex flex-col gap-1.5">
+        {/* Each title's hit area is the full column width and the rows touch
+            (padding, not gaps), so there's no dead space between them. -my
+            keeps the first title level with the description. */}
+        <ul className="-my-[3px] flex flex-col">
           {WORK.map((w, i) => (
             <li key={w.title}>
               <button
@@ -98,7 +101,7 @@ export default function Work() {
                 onFocus={() => setActive(i)}
                 onClick={() => setActive(i)}
                 aria-pressed={i === active}
-                className={`text-left font-medium transition-colors duration-150 outline-none focus-visible:underline focus-visible:underline-offset-4 ${
+                className={`block w-full py-[3px] text-left font-medium transition-colors duration-150 outline-none focus-visible:underline focus-visible:underline-offset-4 ${
                   i === active ? "text-accent" : "text-fg/40 hover:text-fg/70"
                 }`}
               >
