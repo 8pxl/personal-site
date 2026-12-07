@@ -1,4 +1,5 @@
 import { SiGithub, SiInstagram, SiX, SiYoutube } from "react-icons/si";
+import PopIn from "./PopIn";
 
 // The official brand marks (Simple Icons). Hover colours carried over from
 // v1; GitHub darkens instead of v1's light grey, which would vanish on v2's
@@ -14,7 +15,8 @@ const SOCIALS = [
 
 export default function Socials() {
   return (
-    <nav aria-label="Social links" className="flex items-center gap-4">
+    <nav aria-label="Social links">
+      <PopIn className="flex items-center gap-4">
       {SOCIALS.map(({ href, label, Icon, hover }) => (
         <a
           key={label}
@@ -27,6 +29,7 @@ export default function Socials() {
           <Icon aria-hidden />
         </a>
       ))}
+      </PopIn>
     </nav>
   );
 }
