@@ -69,10 +69,10 @@ export default function Home() {
       </header>
       <PhotoStack />
       <section className="mt-24 flex flex-col gap-6 pb-32">
+        {/* Not part of the load reveal: fading a layer with a video that's
+            starting to decode made the entrance stutter. */}
         {VIDEOS.map((v) => (
-          <div key={v.src} data-reveal>
-            <VideoTile src={v.src} label={v.label} />
-          </div>
+          <VideoTile key={v.src} src={v.src} label={v.label} />
         ))}
       </section>
       {/* Fades and slides every [data-reveal] block in, top to bottom. */}
