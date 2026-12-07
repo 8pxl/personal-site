@@ -63,7 +63,7 @@ export default function VideoTile({
       loop
       playsInline
       preload="none"
-      className="v2-media aspect-video w-full rounded-xl bg-fg/5 object-cover"
+      className="aspect-video w-full rounded-xl bg-fg/5 object-cover"
     />
   );
 }

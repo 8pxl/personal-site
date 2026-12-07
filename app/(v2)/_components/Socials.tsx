@@ -16,7 +16,7 @@ const SOCIALS = [
 
 export default function Socials() {
   return (
-    <nav aria-label="Social links" className="v2-socials">
+    <nav aria-label="Social links">
       <PopIn className="flex items-center gap-4">
       {SOCIALS.map(({ href, label, Icon, hover }) => (
         <a

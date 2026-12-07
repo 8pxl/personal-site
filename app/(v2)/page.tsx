@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Peralta } from "next/font/google";
 import PreviewLink from "./_components/PreviewLink";
 import Work from "./_components/work/Work";
@@ -20,10 +19,9 @@ const reveal = (i: number) => ({ "--i": i }) as React.CSSProperties;
 export default function Home() {
   return (
     <div className="min-h-screen px-6 sm:px-[15vw] lg:px-[27vw]">
-      <Link href="/v1" className="absolute top-4 left-6 text-accent underline">v1</Link>
       <header className="pt-32">
-        <div data-reveal style={reveal(0)} className="v2-nameplate flex items-center justify-between gap-6">
-          <h1 className={`${peralta.className} v2-name w-fit text-3xl`}>keijay</h1>
+        <div data-reveal style={reveal(0)} className="flex items-center justify-between gap-6">
+          <h1 className={`${peralta.className} w-fit text-3xl`}>keijay</h1>
           <Socials />
         </div>
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">
