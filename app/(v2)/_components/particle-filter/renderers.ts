@@ -562,4 +562,17 @@ const evenFadeContour: Renderer = {
   },
 };
 
-export const RENDERERS: Renderer[] = [trails, gridTrails, halftone, ink, echo, fade, fadeSized, halo, even, contour, evenFadeContour, tight, halftoneFade];
+// 14. Halftone + Contour: the halftone spot, lighter, with the contour lines
+//     drawn over it: dot texture inside, a crisp outline around.
+const halftoneContour: Renderer = {
+  name: "Halftone + Contour",
+  lingerMs: 900,
+  draw(ctx, s) {
+    ctx.clearRect(0, 0, s.vw, s.vh);
+    drawHalftone(ctx, s, 0.45);
+    drawContours(ctx, s);
+    estimateDot(ctx, s, 3);
+  },
+};
+
+export const RENDERERS: Renderer[] = [trails, gridTrails, halftone, ink, echo, fade, fadeSized, halo, even, contour, evenFadeContour, halftoneContour, tight, halftoneFade];
