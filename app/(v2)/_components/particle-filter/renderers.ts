@@ -215,7 +215,9 @@ class DensityField {
   private target = new Float32Array(0);
   private tmp = new Float32Array(0);
 
-  constructor(readonly cell: number, private blur = 0, private tau = 0.12) {}
+  // `tau` eases cells up; `releaseTau` (defaults to tau) eases them back
+  // down. A long release leaves a wake where the cloud has been.
+  constructor(readonly cell: number, private blur = 0, private tau = 0.12, private releaseTau = tau) {}
 
   update(s: Scene) {
     const { cell } = this;
@@ -252,8 +254,11 @@ class DensityField {
         }
       }
     }
-    const k = ease(s.dt, this.tau);
-    for (let c = 0; c < cells; c++) shown[c] += (target[c] - shown[c]) * k;
+    const up = ease(s.dt, this.tau), down = ease(s.dt, this.releaseTau);
+    for (let c = 0; c < cells; c++) {
+      const d = target[c] - shown[c];
+      shown[c] += d * (d > 0 ? up : down);
+    }
   }
 }
 
@@ -280,9 +285,9 @@ const trails: Renderer = {
 const HALFTONE_CELL = 8;
 const HALFTONE_FULL = 12; // particles in a cell for a full-size dot
 const halftoneField = new DensityField(HALFTONE_CELL, 0, 0.12);
-function drawHalftone(ctx: CanvasRenderingContext2D, s: Scene, alpha: number) {
-  halftoneField.update(s);
-  const { cols, rows, shown, cell } = halftoneField;
+function drawHalftone(ctx: CanvasRenderingContext2D, s: Scene, alpha: number, field = halftoneField) {
+  field.update(s);
+  const { cols, rows, shown, cell } = field;
   const maxR = cell * 0.42;
   ctx.globalAlpha = alpha;
   ctx.fillStyle = s.fg;
@@ -462,4 +467,34 @@ const halftoneFade: Renderer = {
   },
 };
 
-export const RENDERERS: Renderer[] = [trails, halftone, fade, halo, even, contour, tight, halftoneFade];
+// 8. Ink: halftone whose dots grow fast and shrink slowly, so the cloud
+//    leaves a wake of dots tapering away behind it. Trails made of dot size,
+//    not transparency.
+const inkField = new DensityField(HALFTONE_CELL, 0, 0.06, 0.7);
+const ink: Renderer = {
+  name: "Ink",
+  lingerMs: 3500,
+  draw(ctx, s) {
+    ctx.clearRect(0, 0, s.vw, s.vh);
+    drawHalftone(ctx, s, 0.85, inkField);
+    estimateDot(ctx, s, 3);
+  },
+};
+
+// 9. Echo: the halftone drawn into a fading trail layer, so faint copies of
+//    the pattern smear out behind the moving cloud.
+const echoLayer = new TrailLayer(0.25);
+const echoField = new DensityField(HALFTONE_CELL, 0, 0.12);
+const echo: Renderer = {
+  name: "Echo",
+  lingerMs: 1500,
+  draw(ctx, s) {
+    const layer = echoLayer.begin(ctx, s);
+    // Redrawn every frame into a fading layer, so it settles near ~85%.
+    drawHalftone(layer, s, 0.25, echoField);
+    echoLayer.end(ctx, s);
+    estimateDot(ctx, s, 3);
+  },
+};
+
+export const RENDERERS: Renderer[] = [trails, halftone, ink, echo, fade, halo, even, contour, tight, halftoneFade];
