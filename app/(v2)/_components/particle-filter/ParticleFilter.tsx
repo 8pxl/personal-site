@@ -119,7 +119,6 @@ export default function ParticleFilter() {
 
     const world = new World();
     let textRects: Rect[] = [];
-    let lastMoveAt = 0;
     // Pop-ups that are showing right now (tooltips, link previews): the cloud
     // is erased over them entirely. Which ones are open is tracked from their
     // CSS transitions (they all open and close with one), not by reading
@@ -206,7 +205,7 @@ export default function ParticleFilter() {
       ctx.clearRect(arrowBox.x, arrowBox.y, arrowBox.w, arrowBox.h);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
-      drawCloud(ctx, { vw, vh, dt, n: mcl.n, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects, covers: visibleCovers(), idle: (performance.now() - lastMoveAt) / 1000 });
+      drawCloud(ctx, { vw, vh, dt, n: mcl.n, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects, covers: visibleCovers() });
 
       arrowBox = { x: 0, y: 0, w: 0, h: 0 };
       if (!present) {
@@ -355,7 +354,6 @@ export default function ParticleFilter() {
       mouseY = e.clientY;
       overClickable = !!(e.target as Element | null)?.closest?.(CLICKABLE);
       moved = true;
-      lastMoveAt = performance.now();
       if (!present) {
         // Coming back from outside the window: no odometry for the jump.
         // The first entry ever starts from the uniform spread; later ones

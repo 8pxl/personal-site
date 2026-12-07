@@ -24,8 +24,6 @@ export type Scene = {
   text: readonly { left: number; top: number; right: number; bottom: number }[];
   // Pop-ups showing right now (viewport px): the cloud is fully erased there.
   covers: readonly { left: number; top: number; right: number; bottom: number }[];
-  // Seconds since the cursor last moved: the rings fade out while it rests.
-  idle: number;
 };
 
 // Keep drawing this long after the cloud settles, so fades finish.
@@ -542,10 +540,6 @@ const PROB_HIDDEN_ABOVE = 400; // px rms
 const PROB_FULL_BELOW = 250;
 const PROB_FADE_IN = 0.35; // s
 let ringsShown = 0;
-const RINGS_IDLE_AFTER = 0.5; // s of stillness before the rings fade out
-const RINGS_OUT = 0.3; // s
-const RINGS_IN = 0.15; // s
-let ringsActive = 1;
 
 function strokeRing(ctx: CanvasRenderingContext2D, s: Scene, level: number, alpha: number, box: Box) {
   if (alpha <= 0.01 || !isFinite(level)) return;
@@ -599,13 +593,10 @@ export function drawCloud(ctx: CanvasRenderingContext2D, s: Scene) {
   const target = 1 - smoothstep(PROB_FULL_BELOW, PROB_HIDDEN_ABOVE, spread(s));
   // Vanish instantly on a rescatter; fade in as the cloud tightens.
   ringsShown = target < ringsShown ? target : ringsShown + (target - ringsShown) * ease(s.dt, PROB_FADE_IN);
-  // And only while the cursor is moving: they fade out once it has rested
-  // RINGS_IDLE_AFTER, and back in as soon as it moves.
-  const activeTarget = s.idle < RINGS_IDLE_AFTER ? 1 : 0;
-  ringsActive += (activeTarget - ringsActive) * ease(s.dt, activeTarget > ringsActive ? RINGS_IN : RINGS_OUT);
-  if (ringsActive < 0.02) ringsActive = 0; // done by ~1.7s idle, inside LINGER_MS
-  const ringAlpha = ringsShown * ringsActive;
-  const showRings = ringAlpha > 0.01 || (target > 0 && activeTarget > 0);
+  // They stay up while the cursor rests (the loop stops after LINGER_MS and
+  // the last frame holds; scrolling or a pop-up wakes it to redraw).
+  const ringAlpha = ringsShown;
+  const showRings = ringAlpha > 0.01 || target > 0;
   if (showRings) field.update(s);
   else field.reset();
 
