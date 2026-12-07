@@ -17,7 +17,10 @@ interface scrollWrapperProps {
 // effects() runs a full ScrollTrigger.refresh() on every call unless told not
 // to (supported at runtime, missing from the typings). Callers batch it into a
 // single refresh of their own.
-const NO_REFRESH = { refresh: false } as ScrollSmoother.EffectsVars & { refresh: boolean };
+// Seconds the smoothed scroll takes to catch up with the real one (desktop).
+const SMOOTH = 0.85;
+
+const NO_REFRESH ={ refresh: false } as ScrollSmoother.EffectsVars & { refresh: boolean };
 
 // Last scroll position per route, so returning to a page lands where you left
 // it. In memory only: a reload starts fresh.
@@ -68,13 +71,13 @@ export default function ScrollWrapper({ fixed, moving }: scrollWrapperProps) {
     const smoother = touch
       ? null
       : ScrollSmoother.create({
-          smooth: window.innerWidth < 650 ? 0 : 1,
+          smooth: window.innerWidth < 650 ? 0 : SMOOTH,
           effects: false,
           normalizeScroll: true,
         });
 
     const mq = window.matchMedia("(max-width: 649px)");
-    const applySmooth = () => smoother?.smooth(mq.matches ? 0 : 1);
+    const applySmooth = () => smoother?.smooth(mq.matches ? 0 : SMOOTH);
     applySmooth();
     mq.addEventListener("change", applySmooth);
 
