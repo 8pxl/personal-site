@@ -5,6 +5,14 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 
+// The heading's scroll tween. Exported so the top row of clips can run the
+// exact same one and keep a constant gap under the heading.
+export const HEADING_SCROLL = {
+  trigger: { start: "top 85%", end: "+=360", scrub: true, invalidateOnRefresh: true },
+  y: 40,
+  ease: "none",
+} as const;
+
 // The "things" heading, scrubbed in by scroll like v1: it fades up out of a
 // slight blur. Off with reduced motion.
 export default function WorkHeader() {
@@ -19,11 +27,11 @@ export default function WorkHeader() {
         // browsers struggle with it.
         const cheap = /^((?!chrome|android).)*safari|firefox/i.test(navigator.userAgent);
         gsap.from("h2", {
-          scrollTrigger: { trigger: "h2", start: "top 85%", end: "+=360", scrub: true, invalidateOnRefresh: true },
+          scrollTrigger: { trigger: "h2", ...HEADING_SCROLL.trigger },
           autoAlpha: 0,
-          y: 40,
+          y: HEADING_SCROLL.y,
           ...(cheap ? {} : { filter: "blur(3px)" }),
-          ease: "none",
+          ease: HEADING_SCROLL.ease,
         });
       });
       return () => mm.revert();

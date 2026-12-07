@@ -6,12 +6,10 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import VideoTile from "../VideoTile";
 import { WORK } from "./data";
+import { HEADING_SCROLL } from "./WorkHeader";
 
 // Gap between tiles.
 const GAP = "0.5rem";
-
-// Shown in the description column while nothing is active.
-const INTRO = "a selection of things ive done";
 
 // The work section: every clip on screen at once in a 2-wide grid, then a
 // two-column section underneath with the titles on the left and the active
@@ -21,13 +19,15 @@ const INTRO = "a selection of things ive done";
 //   stands out. The dim fades on the link, not the <video>, so a decoding
 //   video isn't the layer being faded.
 // - When the pointer (or focus) leaves the section, nothing is active: every
-//   clip is back at full opacity and the description reads INTRO.
+//   clip is back at full opacity and the description column is empty.
 // - All descriptions sit stacked in one grid cell, with only the active one
 //   visible, so the column is as tall as the longest and nothing below jumps.
 // - Each clip links to its project (or the full video when there's no link).
 // - The clips rise and fade in tied to scroll (scrubbed, so they slide back
-//   out when you scroll up), each by its own position, the right column a
-//   beat behind the left. That runs on a wrapper around each link, so it
+//   out when you scroll up). The top row rides the heading's own scroll
+//   tween (same trigger, range, offset and ease), so the gap between the
+//   heading and the clips never changes. The bottom row goes by its own
+//   position, the right clip a beat behind the left. That runs on a wrapper around each link, so it
 //   doesn't fight the link's hover dim. Off with reduced motion.
 export default function Work() {
   const [active, setActive] = useState<number | null>(null);
@@ -39,6 +39,15 @@ export default function Work() {
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         gsap.utils.toArray<HTMLElement>("[data-tile]").forEach((tile, i) => {
+          if (i < 2) {
+            gsap.from(tile, {
+              scrollTrigger: { trigger: "#work", ...HEADING_SCROLL.trigger },
+              autoAlpha: 0,
+              y: HEADING_SCROLL.y,
+              ease: HEADING_SCROLL.ease,
+            });
+            return;
+          }
           const lag = (i % 2) * 6; // % of the viewport
           gsap.from(tile, {
             scrollTrigger: {
@@ -104,14 +113,6 @@ export default function Work() {
           ))}
         </ul>
         <div className="grid">
-          <p
-            aria-hidden={active !== null}
-            className={`col-start-1 row-start-1 text-sm leading-relaxed text-fg/70 ${
-              active === null ? "" : "invisible"
-            }`}
-          >
-            {INTRO}
-          </p>
           {WORK.map((w, i) => (
             <p
               key={w.title}
