@@ -3,15 +3,20 @@
 import { gsap } from "gsap";
 import { useLayoutEffect, useRef } from "react";
 
-// Intro for a row of small items: each slides in from the left, as if coming
-// off an invisible conveyor belt, and pops into place, overshooting its size
-// with a slight tilt that settles. Left to right, ~90ms apart.
+// Intro for a row of small items: each jumps in from the left along a real
+// parabola, as if tossed off an invisible conveyor belt. Horizontal speed is
+// constant (linear), height follows gravity (decelerating up, accelerating
+// down), and it turns from -45deg to upright on the way, landing with a small
+// hop. Left to right, ~90ms apart.
 //
 // Children start hidden (CSS, so there's no flash before hydration). On a
 // first visit it waits for the bouncing-ball intro to hand over to the page;
 // otherwise (refresh, client navigation) it plays straight away. Reduced
 // motion: a plain fade.
 const STAGGER = 0.09;
+const JUMP = 0.5; // s from take-off to landing
+const DISTANCE = 36; // px travelled sideways
+const HEIGHT = 22; // px at the top of the arc
 
 export default function PopIn({ className, children }: { className?: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -32,15 +37,15 @@ export default function PopIn({ className, children }: { className?: string; chi
       }
       items.forEach((item, i) => {
         const at = i * STAGGER;
-        // Slide off the belt...
-        tl!.fromTo(item, { x: -28, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: "power3.out" }, at);
-        // ...and pop: overshoot the size, tilt, settle.
-        tl!.fromTo(
-          item,
-          { scale: 0.4, rotation: -18, y: 4 },
-          { scale: 1, rotation: 0, y: 0, duration: 0.6, ease: "back.out(2.6)" },
-          at
-        );
+        // Across at constant speed, turning upright.
+        tl!.fromTo(item, { x: -DISTANCE, rotation: -45 }, { x: 0, rotation: 0, duration: JUMP, ease: "none" }, at);
+        tl!.fromTo(item, { opacity: 0 }, { opacity: 1, duration: JUMP * 0.3, ease: "none" }, at);
+        // Up and down under gravity: quadratic ease out to the apex, then in.
+        tl!.fromTo(item, { y: 0 }, { y: -HEIGHT, duration: JUMP / 2, ease: "power1.out" }, at)
+          .to(item, { y: 0, duration: JUMP / 2, ease: "power1.in" }, at + JUMP / 2)
+          // A small hop on landing.
+          .to(item, { y: -3, duration: 0.09, ease: "power1.out" }, at + JUMP)
+          .to(item, { y: 0, duration: 0.09, ease: "power1.in" }, at + JUMP + 0.09);
       });
     };
 
