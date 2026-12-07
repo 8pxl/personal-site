@@ -483,6 +483,18 @@ export default function PhotoGrid({
     const onResize = () =>
       setSize({ vw: window.innerWidth, vh: window.innerHeight });
 
+    // Touch: the paused ScrollSmoother preventDefault()s every touch on the
+    // page (GSAP observers on the document), which kills the browser's own
+    // tap -> click. GSAP then fakes the click itself, but not reliably, so on
+    // phones "close" and tapping a lifted-out photo did nothing: no way out.
+    // Touches in here are marked for GSAP to leave alone (its _gsapAllow
+    // flag), so taps are real clicks again. Nothing scrolls natively in here
+    // anyway: the grid is touch-action: none.
+    const allowTouch = (e: TouchEvent) => {
+      (e as TouchEvent & { _gsapAllow?: boolean })._gsapAllow = true;
+    };
+    const touchTypes = ["touchstart", "touchmove", "touchend"] as const;
+    touchTypes.forEach((t) => root.addEventListener(t, allowTouch, { passive: true }));
     root.addEventListener("pointerdown", onDown);
     root.addEventListener("pointermove", onMove);
     root.addEventListener("pointerup", onUp);
@@ -492,6 +504,7 @@ export default function PhotoGrid({
     window.addEventListener("resize", onResize);
     return () => {
       cancelAnimationFrame(raf);
+      touchTypes.forEach((t) => root.removeEventListener(t, allowTouch));
       root.removeEventListener("pointerdown", onDown);
       root.removeEventListener("pointermove", onMove);
       root.removeEventListener("pointerup", onUp);
