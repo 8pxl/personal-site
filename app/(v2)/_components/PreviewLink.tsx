@@ -21,9 +21,11 @@ export default function PreviewLink({ href, icon, preview, previewAlt, children 
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="group relative inline-flex items-baseline gap-1.5 text-fg decoration-fg/30 underline-offset-4 outline-none hover:underline focus-visible:underline"
+      className="group relative inline-block text-fg decoration-fg/30 underline-offset-4 outline-none hover:underline focus-visible:underline"
     >
-      <span className="inline-flex size-[1.15em] translate-y-[0.18em] items-center justify-center self-baseline overflow-hidden rounded-[0.3em] border border-fg/10 bg-white">
+      {/* Inline (not a flex row) so the label keeps the paragraph's baseline;
+          the badge drops 0.22em below it, centring its 1.15em on the line. */}
+      <span className="mr-[0.35em] inline-flex size-[1.15em] items-center justify-center overflow-hidden rounded-[0.3em] border border-fg/10 bg-white align-[-0.22em]">
         {/* eslint-disable-next-line @next/next/no-img-element -- 64px favicon; next/image adds nothing here */}
         <img src={icon} alt="" className="size-[75%]" />
       </span>

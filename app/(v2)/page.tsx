@@ -29,7 +29,7 @@ export default function Home() {
             , previously working at{" "}
             <PreviewLink
               href="https://www.respan.ai"
-              icon="/links/respan-icon.png"
+              icon="/links/respan-icon.svg"
               preview="/links/respan-preview.jpg"
               previewAlt="Respan: route, monitor, and evaluate every agent run"
             >
