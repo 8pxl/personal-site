@@ -37,9 +37,10 @@ export default function Home() {
               icon="/links/gatech-icon.png"
               iconScale={0.92}
               preview="/links/gatech-preview.jpg"
+              previewSize={[640, 377]}
               name="Georgia Tech"
               domain="gatech.edu"
-              description="A public research university in Atlanta, known for engineering and computing."
+              description="the best university, obviously"
             >
               georgia tech
             </PreviewLink>
