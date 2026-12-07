@@ -165,6 +165,12 @@ export default function ParticleFilter() {
     // Lost the cursor (it came back from outside the window): the cloud stays
     // where it was and spreads outward until the readings find it.
     let searching = false;
+    // The window lost focus (another window or tab). The cursor can come back
+    // anywhere (cmd-tab, then a click into the page), so instead of searching
+    // outward from the old spot, which with three readings often locked onto
+    // a wrong look-alike place, the filter starts over from a uniform spread,
+    // like the first load: the kidnapped robot problem.
+    let wasAway = false;
     let mapDirty = true;
     let lastScroll = NaN;
     let scattered = false;
@@ -359,7 +365,12 @@ export default function ParticleFilter() {
         // The first entry ever starts from the uniform spread; later ones
         // keep the cloud and search outward from it.
         kidnapped = true;
-        searching = everPresent;
+        if (wasAway && everPresent && scattered) {
+          mcl.scatter(vw, vh);
+          searching = false;
+          settled = false;
+        } else searching = everPresent;
+        wasAway = false;
         everPresent = true;
       }
       present = true;
@@ -393,7 +404,11 @@ export default function ParticleFilter() {
     // Switching tabs or windows also loses the cursor: whatever position it
     // comes back at is a jump the odometry didn't see.
     const onVisibility = () => {
-      if (document.hidden) onLeave();
+      if (document.hidden) onAway();
+    };
+    const onAway = () => {
+      onLeave();
+      wasAway = true;
     };
 
     resize();
@@ -405,7 +420,7 @@ export default function ParticleFilter() {
     root?.addEventListener("transitionend", onTransitionEnd);
     root?.addEventListener("transitioncancel", onTransitionEnd);
     document.documentElement.addEventListener("pointerleave", onLeave);
-    window.addEventListener("blur", onLeave);
+    window.addEventListener("blur", onAway);
     document.addEventListener("visibilitychange", onVisibility);
     const ro = new ResizeObserver(() => { mapDirty = true; });
     if (root) ro.observe(root);
@@ -424,7 +439,7 @@ export default function ParticleFilter() {
       root?.removeEventListener("transitionend", onTransitionEnd);
       root?.removeEventListener("transitioncancel", onTransitionEnd);
       document.documentElement.removeEventListener("pointerleave", onLeave);
-      window.removeEventListener("blur", onLeave);
+      window.removeEventListener("blur", onAway);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [started]);
