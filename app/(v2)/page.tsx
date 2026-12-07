@@ -36,7 +36,7 @@ export default function Home() {
               href="https://www.gatech.edu"
               icon="/links/gatech-icon.png"
               iconScale={0.92}
-              preview="/links/gatech-preview.jpg"
+              preview="/links/gatech-campus.jpg"
               previewSize={[640, 376]}
               name="Georgia Tech"
               domain="gatech.edu"
@@ -50,7 +50,7 @@ export default function Home() {
               icon="/links/respan-icon.svg"
               iconBg="#1A1A1F"
               iconScale={0.62}
-              preview="/links/respan-preview.jpg"
+              preview="/links/respan-gateway.jpg"
               previewSize={[800, 548]}
               name="Respan"
               domain="respan.ai"
