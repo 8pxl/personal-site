@@ -40,6 +40,8 @@ const SETTLE = { duration: 0.45, ease: "power3.out" };
 const THROW_DISTANCE = 100; // px
 const THROW_SPEED = 700; // px/s
 const CLICK_SLOP = 5; // px of movement still counted as a click
+// s after the page's text reveal starts that the prints are dealt in.
+const DEAL_AT = 0.6;
 
 export default function PhotoStack() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -121,9 +123,21 @@ export default function PhotoStack() {
       cards[card]!.style.zIndex = String(slot);
       gsap.set(cards[card], pose(slot));
     });
-    // After the text above has started revealing (from 0.2s, staggering in
-    // over ~0.25s), keeping the page's top-to-bottom order.
-    const deal = gsap.timeline({ delay: 0.4 });
+    // Timed from the page's text reveal (CSS, [data-reveal] in v2.css), not
+    // from when this runs: that's after hydration, which lands at a
+    // different point on every load. DEAL_AT after the reveal starts (its
+    // own 0.2s delay included), keeping the page's top-to-bottom order.
+    // No reveal still running (it's over): deal now. Not started yet: wait
+    // the full DEAL_AT.
+    const reveal = document.querySelector("[data-reveal]")?.getAnimations()[0];
+    const revealStart = reveal?.startTime;
+    const now = document.timeline.currentTime;
+    const delay = !reveal
+      ? 0
+      : typeof revealStart === "number" && typeof now === "number"
+        ? Math.max(0, DEAL_AT - (now - revealStart) / 1000)
+        : DEAL_AT;
+    const deal = gsap.timeline({ delay });
     order.current.forEach((card, slot) => {
       const el = cards[card]!;
       const at = slot * 0.14;
