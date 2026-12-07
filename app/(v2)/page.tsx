@@ -71,7 +71,7 @@ export default function Home() {
             >
               georgia tech
             </PreviewLink>
-            , previously working at{" "}
+            , previously working @{" "}
             <PreviewLink
               href="https://www.respan.ai"
               icon="/links/respan-icon.svg"
