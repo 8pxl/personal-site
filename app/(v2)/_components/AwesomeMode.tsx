@@ -86,7 +86,7 @@ export function AwesomeKnobs() {
       }`}
     >
       <span className="block min-h-0 overflow-hidden">
-        <span className="mx-2 mb-1.5 block border-t border-fg/10 pt-3">
+        <span className="mx-2 mt-2 mb-1.5 block">
           <span className="flex flex-col gap-3">
             {KNOBS.map((k) => {
               const v = values[k.key];

@@ -29,7 +29,7 @@ export default function WhatIsThis() {
           data-awesome-card=""
           className="pointer-events-none invisible absolute top-full left-0 z-30 mt-3 w-80 origin-top-left scale-[0.97] rounded-2xl border border-fg/10 bg-surface p-2 text-left opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.16)] transition-[opacity,scale,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] before:absolute before:inset-x-0 before:-top-3 before:h-3 before:content-[''] group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-150 motion-reduce:scale-100"
         >
-          <span id="what-is-this" className="block">
+          <span id="what-is-this" data-awesome-about="" className="block">
             <span className="block px-2 pt-2 text-[15px] font-medium">
               mysterious cursor effect
             </span>

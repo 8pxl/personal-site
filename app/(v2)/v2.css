@@ -112,6 +112,10 @@ html:has(.v2) {
   scale: 1;
   pointer-events: auto;
 }
+/* ...and holds only the sliders: the explanation steps aside. */
+[data-awesome-card]:has([data-awesome="on"]) [data-awesome-about] {
+  display: none;
+}
 
 /* Over awesome mode's controls (AwesomeMode.tsx) the real cursor shows
    instead of the estimate's dot (ParticleFilter skips the dot there):
