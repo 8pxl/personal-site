@@ -1,6 +1,14 @@
 import Link from "next/link";
 import { Peralta } from "next/font/google";
 import PreviewLink from "./_components/PreviewLink";
+import VideoTile from "./_components/VideoTile";
+
+const VIDEOS = [
+  { src: "/assets/r1.mp4", label: "VEX robot" },
+  { src: "/assets/mars.mp4", label: "mars" },
+  { src: "/assets/keejlib.mp4", label: "keejLib" },
+  { src: "/assets/artofbouldering.mp4", label: "Bouldering" },
+];
 
 // Display face for the name. Self-hosted by next/font at build time.
 const peralta = Peralta({ weight: "400", subsets: ["latin"] });
@@ -42,6 +50,11 @@ export default function Home() {
           </p>
         </div>
       </header>
+      <section className="mt-24 grid gap-4 pb-32 sm:grid-cols-2">
+        {VIDEOS.map((v) => (
+          <VideoTile key={v.src} src={v.src} label={v.label} />
+        ))}
+      </section>
     </div>
   );
 }
