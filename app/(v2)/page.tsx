@@ -3,6 +3,7 @@ import { Peralta } from "next/font/google";
 import PreviewLink from "./_components/PreviewLink";
 import Work from "./_components/work/Work";
 import WorkHeader from "./_components/work/WorkHeader";
+import Words from "./_components/words/Words";
 import Socials from "./_components/Socials";
 import PhotoStack from "./_components/PhotoStack";
 import PhotoCarousel from "./_components/photos/PhotoCarousel";
@@ -81,9 +82,13 @@ export default function Home() {
             decoding video stutters). */}
         <Work />
       </section>
-      <section aria-labelledby="photos" className="pb-56">
+      <section aria-labelledby="photos" className="pb-40">
         <WorkHeader id="photos" title="photos" />
         <PhotoCarousel />
+      </section>
+      <section aria-labelledby="words" className="pb-56">
+        <WorkHeader id="words" title="words" />
+        <Words />
       </section>
     </div>
   );
