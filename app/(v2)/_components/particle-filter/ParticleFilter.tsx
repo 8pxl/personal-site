@@ -84,6 +84,7 @@ export default function ParticleFilter() {
     let lastScroll = NaN;
     let scattered = false;
     let settled = true; // drawn dots have caught up with the particles
+    let moved = false; // pointer moved since the last filter step
     // Hold off while the intro covers the page, so the filter doesn't
     // converge out of sight; it starts from a uniform spread on reveal.
     const intro = document.querySelector(".intro");
@@ -153,9 +154,10 @@ export default function ParticleFilter() {
     };
 
     // Runs on GSAP's ticker, after ScrollSmoother has moved the content this
-    // frame. While the cursor is in the window the filter steps every frame:
-    // it can't know the mouse is still, so the cloud keeps breathing. With
-    // the cursor gone it only finishes gliding, then does nothing.
+    // frame. The filter steps only on frames where the cursor moved (or the
+    // text moved under it), like AMCL skipping updates while stationary: a
+    // still cursor gets a still cloud. Otherwise it just finishes gliding the
+    // dots into place, then does nothing.
     const tick = (_time: number, deltaMs: number) => {
       if (!active) return;
       const dt = Math.min(deltaMs / 1000, 0.05);
@@ -165,7 +167,8 @@ export default function ParticleFilter() {
         lastScroll = scroll;
         mapDirty = true;
       }
-      if (!present && scattered && settled) return;
+      const step = present && (moved || mapDirty);
+      if (!step && scattered && settled) return;
 
       if (mapDirty) {
         world.build(vw, vh, collectTextRects(root));
@@ -178,7 +181,8 @@ export default function ParticleFilter() {
         scattered = true;
       }
 
-      if (present) {
+      if (step) {
+        moved = false;
         // Odometry: the true delta, scaled wrong, jittered and biased.
         let dx = mouseX - lastX, dy = mouseY - lastY;
         if (kidnapped) {
@@ -214,6 +218,7 @@ export default function ParticleFilter() {
     const onMove = (e: PointerEvent) => {
       mouseX = e.clientX;
       mouseY = e.clientY;
+      moved = true;
       if (!present) {
         present = true;
         kidnapped = true;
