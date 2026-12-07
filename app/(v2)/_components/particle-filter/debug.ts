@@ -10,8 +10,6 @@
 //     each hit (none for "no return") with its distance, and a faint line
 //     from each to where the estimate expected it (the disagreement that
 //     pulls the cloud);
-//   - a scan pulse rippling out from the real cursor; hits flash as it
-//     passes them;
 //   - a rotating reticle on the real cursor, a dotted line to the estimate
 //     with the error in px, and fading trails of both paths.
 // It animates, so the filter keeps drawing every frame while it's on.
@@ -35,7 +33,6 @@ export type DebugScene = {
 };
 
 const MONO = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
-const PULSE_MS = 1600; // one scan pulse
 const BRACKET = 6; // px, corner bracket arm
 const TRAIL = 90; // frames of path kept
 
@@ -46,8 +43,6 @@ let trailHead = 0;
 export function resetDebugTrail() {
   trailLen = 0;
 }
-
-const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 export function drawDebug(ctx: CanvasRenderingContext2D, s: DebugScene) {
   const { fg, accent, truth, est, now } = s;
@@ -171,18 +166,6 @@ export function drawDebug(ctx: CanvasRenderingContext2D, s: DebugScene) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Scan pulse out to the farthest reading.
-  let farthest = 40;
-  for (let b = 0; b < reads; b++) farthest = Math.max(farthest, Math.min(s.ranges[b], 900));
-  const phase = (now % PULSE_MS) / PULSE_MS;
-  const pulseR = easeOut(phase) * farthest;
-  ctx.strokeStyle = accent;
-  ctx.globalAlpha = 0.45 * (1 - phase);
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(truth.x, truth.y, pulseR, 0, Math.PI * 2);
-  ctx.stroke();
-
   // The readings: glowing beams, bright at the hit.
   ctx.shadowColor = accent;
   ctx.shadowBlur = 8;
@@ -200,7 +183,7 @@ export function drawDebug(ctx: CanvasRenderingContext2D, s: DebugScene) {
     ctx.lineTo(hx, hy);
     ctx.stroke();
   }
-  // Hits: a diamond, a ring that flashes as the pulse passes, the distance.
+  // Hits: a diamond and the distance.
   ctx.fillStyle = ctx.strokeStyle = accent;
   ctx.font = MONO;
   ctx.textBaseline = "middle";
@@ -208,19 +191,11 @@ export function drawDebug(ctx: CanvasRenderingContext2D, s: DebugScene) {
     const r = s.ranges[b];
     if (r >= s.maxRange) continue;
     const hx = truth.x + cos[b] * r, hy = truth.y + sin[b] * r;
-    const flash = Math.max(0, 1 - Math.abs(pulseR - Math.min(r, 900)) / 40) * (1 - phase * 0.5);
     ctx.globalAlpha = 1;
     ctx.beginPath();
     ctx.moveTo(hx, hy - 3.5); ctx.lineTo(hx + 3.5, hy); ctx.lineTo(hx, hy + 3.5); ctx.lineTo(hx - 3.5, hy);
     ctx.closePath();
     ctx.fill();
-    if (flash > 0.01) {
-      ctx.globalAlpha = flash;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(hx, hy, 5 + 7 * flash, 0, Math.PI * 2);
-      ctx.stroke();
-    }
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 0.8;
     // Label off the end of the beam, so it doesn't sit on the beam.
