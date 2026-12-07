@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { ScrollSmoother } from "gsap/ScrollSmoother";
 import { BEAMS, BEAM_COS, BEAM_SIN, MAX_RANGE, Mcl, World, gauss, type Rect } from "./mcl";
@@ -75,11 +75,32 @@ function collectObstacles(root: Element | null): { all: Rect[]; text: Rect[] } {
   return { all, text: rects };
 }
 
+// Starts this long after load, at the next idle moment (or 0.5s later at
+// most). Its first getContext() sets up a GPU-backed full-screen canvas,
+// which blocks the main thread; at load that froze the intro animations.
+// Until it starts the real cursor shows (see data-filter-ready in v2.css).
+const START_DELAY = 1000; // ms
+
 // Live particle filter tracking the mouse: a fixed canvas over the page.
 export default function ParticleFilter() {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [started, setStarted] = useState(false);
 
   useEffect(() => {
+    let idle = 0;
+    const go = () => setStarted(true);
+    const timer = window.setTimeout(() => {
+      if ("requestIdleCallback" in window) idle = window.requestIdleCallback(go, { timeout: 500 });
+      else go();
+    }, START_DELAY);
+    return () => {
+      window.clearTimeout(timer);
+      if (idle) window.cancelIdleCallback(idle);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!started) return;
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
     // Needs a mouse; touch has no hovering pointer to track.
@@ -95,6 +116,11 @@ export default function ParticleFilter() {
     };
     window.addEventListener("v2-theme", onTheme);
     const root = document.getElementById("smooth-content");
+    // The real cursor hides (data-filter-ready, v2.css) on the first move
+    // after the filter starts, when there's a dot to stand in for it; not
+    // straight away, or a mouse sitting still would lose its cursor.
+    const v2 = canvas.closest(".v2");
+    let handedOver = false;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const world = new World();
@@ -331,6 +357,10 @@ export default function ParticleFilter() {
     };
 
     const onMove = (e: PointerEvent) => {
+      if (!handedOver) {
+        handedOver = true;
+        v2?.setAttribute("data-filter-ready", "");
+      }
       mouseX = e.clientX;
       mouseY = e.clientY;
       overClickable = !!(e.target as Element | null)?.closest?.(CLICKABLE);
@@ -395,6 +425,7 @@ export default function ParticleFilter() {
     gsap.ticker.add(tick);
 
     return () => {
+      v2?.removeAttribute("data-filter-ready");
       gsap.ticker.remove(tick);
       window.removeEventListener("v2-theme", onTheme);
       ro.disconnect();
@@ -409,7 +440,7 @@ export default function ParticleFilter() {
       window.removeEventListener("blur", onLeave);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [started]);
 
   // Above the whole page, so the cloud shows over photos and video; it's
   // partly erased behind text (see knockOutText in draw.ts).
