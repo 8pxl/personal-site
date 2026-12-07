@@ -70,12 +70,16 @@ export default function Home() {
         </div>
       </header>
       <PhotoStack />
-      <section className="mt-24 flex flex-col gap-6 pb-32">
+      <section aria-labelledby="work" className="mt-32 pb-32">
+        <h2 id="work" className="text-lg font-medium">work</h2>
+        <hr className="mt-3 mb-8 border-fg/15" />
+        <div className="flex flex-col gap-6">
         {/* Not part of the load reveal: fading a layer with a video that's
             starting to decode made the entrance stutter. */}
         {VIDEOS.map((v) => (
           <VideoTile key={v.src} src={v.src} label={v.label} />
         ))}
+        </div>
       </section>
     </div>
   );

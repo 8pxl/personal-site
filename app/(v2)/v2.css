@@ -31,8 +31,11 @@ html:has(.v2) body {
   }
 }
 
+/* `backwards`, not `both`: a filled animation stays in effect after it ends,
+   which keeps the block its own stacking context and traps its pop-ups
+   (tooltips, link previews) under anything later on the page. */
 [data-reveal] {
-  animation: reveal 700ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: reveal 700ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
   animation-delay: calc(var(--i, 0) * 80ms);
 }
 
