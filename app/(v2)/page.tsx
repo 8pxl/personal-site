@@ -86,8 +86,8 @@ export default function Home() {
               href="https://www.anduril.com"
               icon="/links/anduril-icon.png"
               iconScale={0.95}
-              preview="/links/anduril-og.jpg"
-              previewSize={[800, 420]}
+              preview="/links/anduril-logo.png"
+              previewSize={[743, 413]}
               name="Anduril"
               domain="anduril.com"
               description="defense technology, headquartered in costa mesa"
@@ -102,11 +102,11 @@ export default function Home() {
               href="https://www.vexrobotics.com"
               icon="/links/vex-icon.png"
               iconScale={1}
-              preview="/links/vex-robot.jpg"
-              previewSize={[800, 450]}
+              preview="/links/vex-logo.png"
+              previewSize={[800, 432]}
               name="VEX Robotics"
               domain="vexrobotics.com"
-              description="the world's largest robotics competition. this is 2496Y"
+              description="the world's largest robotics competition"
             >
               vex robotics
             </PreviewLink>
