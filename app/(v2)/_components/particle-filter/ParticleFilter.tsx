@@ -6,6 +6,7 @@ import { ScrollSmoother } from "gsap/ScrollSmoother";
 import { BEAMS, BEAM_COS, BEAM_SIN, MAX_RANGE, Mcl, World, gauss, type Rect } from "./mcl";
 
 const PARTICLES = 1500;
+const DOT = 3; // px
 
 // Odometry noise: the deltas the filter is told are off by ~8% plus jitter.
 const ODO_SCALE_NOISE = 0.08;
@@ -13,6 +14,23 @@ const ODO_NOISE = 0.4; // px
 // TOF noise grows with distance, like the real thing.
 const RANGE_NOISE = 1.5; // px
 const RANGE_NOISE_PER_PX = 0.01;
+// Slowly drifting sensor bias the filter doesn't model (it assumes clean,
+// independent noise). The mismatch makes the estimate creep while the cursor
+// sits still, which is why real AMCL skips updates when stationary.
+const RANGE_BIAS = 5; // px, spread of each beam's bias
+const RANGE_BIAS_TAU = 6; // s
+const ODO_BIAS = 6; // px/s, spread of the odometry's velocity bias
+const ODO_BIAS_TAU = 8; // s
+// Drawn dots trail their particles by this time constant, so resampling and
+// injection read as particles flowing rather than teleporting.
+const GLIDE_TAU = 0.08; // s
+
+// One step of an Ornstein-Uhlenbeck process: a value that wanders randomly
+// but is pulled back toward zero, with spread `sigma` and memory `tau`.
+const ou = (v: number, sigma: number, tau: number, dt: number) => {
+  const decay = Math.exp(-dt / tau);
+  return v * decay + gauss() * sigma * Math.sqrt(1 - decay * decay);
+};
 
 // Line boxes of every visible text node in the page content: the obstacles.
 function collectTextRects(root: Element | null): Rect[] {
@@ -46,20 +64,26 @@ export default function ParticleFilter() {
     const fg = styles.getPropertyValue("--color-fg").trim() || "#1B1917";
     const accent = styles.getPropertyValue("--color-accent").trim() || "#502DFF";
     const root = document.getElementById("smooth-content");
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const world = new World();
     const mcl = new Mcl(PARTICLES);
     const ranges = new Float32Array(BEAMS);
     const valid = new Uint8Array(BEAMS);
+    const rangeBias = new Float32Array(BEAMS);
+    let odoBiasX = 0, odoBiasY = 0;
+    // Where each particle is drawn; glides toward the particle's state.
+    const drawX = new Float32Array(PARTICLES);
+    const drawY = new Float32Array(PARTICLES);
 
     let vw = 0, vh = 0;
     let mouseX = 0, mouseY = 0, lastX = 0, lastY = 0;
     let present = false; // cursor inside the window
     let kidnapped = true; // next movement is a jump the odometry didn't see
-    let moved = false;
     let mapDirty = true;
     let lastScroll = NaN;
     let scattered = false;
+    let settled = true; // drawn dots have caught up with the particles
     // Hold off while the intro covers the page, so the filter doesn't
     // converge out of sight; it starts from a uniform spread on reveal.
     const intro = document.querySelector(".intro");
@@ -87,37 +111,12 @@ export default function ParticleFilter() {
       ctx.clearRect(0, 0, vw, vh);
 
       // Particles: one path, one fill.
-      ctx.globalAlpha = 0.35;
       ctx.fillStyle = fg;
       ctx.beginPath();
-      const { x, y, n } = mcl;
-      for (let i = 0; i < n; i++) ctx.rect(x[i] - 1, y[i] - 1, 2, 2);
+      for (let i = 0; i < PARTICLES; i++) ctx.rect(drawX[i] - DOT / 2, drawY[i] - DOT / 2, DOT, DOT);
       ctx.fill();
 
-      if (!present) {
-        ctx.globalAlpha = 1;
-        return;
-      }
-
-      // TOF beams from the true cursor to where each reading landed.
-      ctx.globalAlpha = 0.28;
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let b = 0; b < BEAMS; b++) {
-        if (!valid[b]) continue;
-        ctx.moveTo(mouseX, mouseY);
-        ctx.lineTo(mouseX + ranges[b] * BEAM_COS[b], mouseY + ranges[b] * BEAM_SIN[b]);
-      }
-      ctx.stroke();
-      ctx.globalAlpha = 0.8;
-      ctx.fillStyle = accent;
-      ctx.beginPath();
-      for (let b = 0; b < BEAMS; b++) {
-        if (!valid[b]) continue;
-        ctx.rect(mouseX + ranges[b] * BEAM_COS[b] - 1.5, mouseY + ranges[b] * BEAM_SIN[b] - 1.5, 3, 3);
-      }
-      ctx.fill();
+      if (!present) return;
 
       // Estimate: weighted mean, with its 2-sigma covariance ellipse.
       const { mean, cov } = mcl;
@@ -125,7 +124,6 @@ export default function ParticleFilter() {
       const disc = Math.sqrt(Math.max(0, ((cov.xx - cov.yy) / 2) ** 2 + cov.xy ** 2));
       const l1 = tr / 2 + disc, l2 = Math.max(0, tr / 2 - disc);
       const angle = 0.5 * Math.atan2(2 * cov.xy, cov.xx - cov.yy);
-      ctx.globalAlpha = 1;
       ctx.strokeStyle = accent;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -139,18 +137,35 @@ export default function ParticleFilter() {
       ctx.stroke();
     };
 
+    // Moves the drawn dots toward the particles; returns whether they've
+    // caught up.
+    const glide = (dt: number) => {
+      const k = reduceMotion ? 1 : 1 - Math.exp(-dt / GLIDE_TAU);
+      const { x, y } = mcl;
+      let maxGap = 0;
+      for (let i = 0; i < PARTICLES; i++) {
+        const gx = x[i] - drawX[i], gy = y[i] - drawY[i];
+        drawX[i] += gx * k;
+        drawY[i] += gy * k;
+        maxGap = Math.max(maxGap, Math.abs(gx), Math.abs(gy));
+      }
+      return maxGap < 0.25;
+    };
+
     // Runs on GSAP's ticker, after ScrollSmoother has moved the content this
-    // frame. Does nothing at all unless the cursor moved or the page scrolled.
-    const tick = () => {
+    // frame. While the cursor is in the window the filter steps every frame:
+    // it can't know the mouse is still, so the cloud keeps breathing. With
+    // the cursor gone it only finishes gliding, then does nothing.
+    const tick = (_time: number, deltaMs: number) => {
       if (!active) return;
+      const dt = Math.min(deltaMs / 1000, 0.05);
+
       const scroll = ScrollSmoother.get()?.scrollTop() ?? window.scrollY;
       if (scroll !== lastScroll) {
         lastScroll = scroll;
         mapDirty = true;
       }
-      // The text moved under a still cursor: re-sense, no odometry.
-      const sense = mapDirty && present;
-      if (!moved && !sense && scattered) return;
+      if (!present && scattered && settled) return;
 
       if (mapDirty) {
         world.build(vw, vh, collectTextRects(root));
@@ -158,34 +173,41 @@ export default function ParticleFilter() {
       }
       if (!scattered) {
         mcl.scatter(vw, vh);
+        drawX.set(mcl.x);
+        drawY.set(mcl.y);
         scattered = true;
       }
 
-      if (moved) {
+      if (present) {
+        // Odometry: the true delta, scaled wrong, jittered and biased.
         let dx = mouseX - lastX, dy = mouseY - lastY;
         if (kidnapped) {
           dx = dy = 0; // teleported: no odometry for this jump
           kidnapped = false;
         }
+        lastX = mouseX;
+        lastY = mouseY;
+        odoBiasX = ou(odoBiasX, ODO_BIAS, ODO_BIAS_TAU, dt);
+        odoBiasY = ou(odoBiasY, ODO_BIAS, ODO_BIAS_TAU, dt);
         mcl.predict(
-          dx * (1 + gauss() * ODO_SCALE_NOISE) + gauss() * ODO_NOISE,
-          dy * (1 + gauss() * ODO_SCALE_NOISE) + gauss() * ODO_NOISE,
+          dx * (1 + gauss() * ODO_SCALE_NOISE) + gauss() * ODO_NOISE + odoBiasX * dt,
+          dy * (1 + gauss() * ODO_SCALE_NOISE) + gauss() * ODO_NOISE + odoBiasY * dt,
+          dt,
           vw,
           vh
         );
-        lastX = mouseX;
-        lastY = mouseY;
-        moved = false;
-      }
 
-      if (present) {
+        // TOF readings from the true cursor: noise plus each beam's bias.
         for (let b = 0; b < BEAMS; b++) {
+          rangeBias[b] = ou(rangeBias[b], RANGE_BIAS, RANGE_BIAS_TAU, dt);
           const t = world.raycast(mouseX, mouseY, BEAM_COS[b], BEAM_SIN[b]);
           valid[b] = t < MAX_RANGE ? 1 : 0;
-          ranges[b] = Math.max(0, t + gauss() * (RANGE_NOISE + RANGE_NOISE_PER_PX * t));
+          ranges[b] = Math.max(0, t + rangeBias[b] + gauss() * (RANGE_NOISE + RANGE_NOISE_PER_PX * t));
         }
         mcl.correct(world, ranges, valid);
       }
+
+      settled = glide(dt);
       draw();
     };
 
@@ -196,11 +218,10 @@ export default function ParticleFilter() {
         present = true;
         kidnapped = true;
       }
-      moved = true;
     };
     const onLeave = () => {
       present = false;
-      draw();
+      settled = false; // let the dots finish gliding, then redraw without the estimate
     };
 
     resize();

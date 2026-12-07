@@ -1,16 +1,17 @@
 // Monte Carlo localisation of the mouse cursor, treated as a robot that can't
 // see where it is. All it gets is:
-//   - odometry: the frame-to-frame mouse delta, corrupted with noise
-//     (dead reckoning), and
+//   - odometry: the frame-to-frame mouse delta, corrupted with noise and a
+//     slowly drifting bias (dead reckoning), and
 //   - a few time-of-flight range readings (BEAM_ANGLES), cast from the true
 //     cursor in fixed directions, that stop at text or the edge of the screen.
 //
-// Performance: particles never raycast. Each reading is scored with a
-// likelihood field (Thrun, Probabilistic Robotics 6.4; what ROS AMCL uses): a
-// grid holding, per cell, the log-likelihood of a beam ending there, derived
-// from the distance to the nearest obstacle. Scoring a particle is BEAMS array
-// lookups. The grid is rebuilt only when the obstacles move (scroll, resize,
-// layout), with an O(cells) exact distance transform. No allocation per frame.
+// Measurement model: the beam model (Thrun, Probabilistic Robotics 6.3). Each
+// particle raycasts every beam against the obstacles and is scored on how far
+// its expected range is from the reading. With only a couple of beams this is
+// both exact and cheap (~0.25ms/frame for 1500 particles and 30 text boxes);
+// the likelihood-field shortcut ignores whether the beam's path is clear and
+// locks onto walls and text edges when there are this few beams.
+// No allocation per frame.
 
 // Beam directions in radians (0 = right, PI / 2 = down). Two orthogonal beams
 // pin down x and y only where the walls/text make them unambiguous, so the
@@ -43,122 +44,22 @@ for (let i = 0; i < GAUSS_SIZE; i += 2) {
 }
 export const gauss = () => GAUSS[(rand() * GAUSS_SIZE) | 0];
 
-// ---- the world: obstacles + likelihood field ------------------------------------
+// ---- the world: obstacles -------------------------------------------------------
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
-
-const CELL = 4; // px per grid cell
-const SIGMA_HIT = 10; // px: how far a reading may land from an obstacle
-const Z_HIT = 0.95;
-const Z_RAND = 0.05; // floor, so one bad beam can't zero a good particle
-const INF = 1e20;
-
-// Grid distances are whole cells, so squared distance is an integer and the
-// log-likelihood can come from a table instead of exp/log per cell. Past
-// ~4.5 sigma it has flattened to the Z_RAND floor.
-const LUT_SIZE = Math.ceil(((4.5 * SIGMA_HIT) / CELL) ** 2) + 1;
-const LOG_LIK_LUT = new Float32Array(LUT_SIZE);
-for (let d2 = 0; d2 < LUT_SIZE; d2++) {
-  LOG_LIK_LUT[d2] = Math.log(Z_HIT * Math.exp((-d2 * CELL * CELL) / (2 * SIGMA_HIT * SIGMA_HIT)) + Z_RAND);
-}
-const LOG_LIK_FAR = Math.log(Z_RAND);
 
 export class World {
   width = 0;
   height = 0;
   rects: Rect[] = [];
-  private cols = 0;
-  private rows = 0;
-  private logLik = new Float32Array(0);
-  private readonly outside = LOG_LIK_FAR;
-  // Distance-transform scratch, reused across rebuilds.
-  private f = new Float32Array(0);
-  private d = new Float32Array(0);
-  private z = new Float32Array(0);
-  private v = new Int32Array(0);
 
   build(width: number, height: number, rects: Rect[]) {
     this.width = width;
     this.height = height;
     this.rects = rects;
-    const cols = (this.cols = Math.ceil(width / CELL));
-    const rows = (this.rows = Math.ceil(height / CELL));
-    const n = cols * rows;
-    if (this.logLik.length !== n) this.logLik = new Float32Array(n);
-    const m = Math.max(cols, rows);
-    if (this.f.length < m) {
-      this.f = new Float32Array(m);
-      this.d = new Float32Array(m);
-      this.z = new Float32Array(m + 1);
-      this.v = new Int32Array(m);
-    }
-
-    // Occupancy: 0 on obstacles, INF elsewhere. The screen edges are walls.
-    const grid = this.logLik; // reuse as the squared-distance buffer
-    grid.fill(INF);
-    for (let x = 0; x < cols; x++) grid[x] = grid[(rows - 1) * cols + x] = 0;
-    for (let y = 0; y < rows; y++) grid[y * cols] = grid[y * cols + cols - 1] = 0;
-    for (const r of rects) {
-      const x0 = Math.max(0, Math.floor(r.left / CELL));
-      const x1 = Math.min(cols - 1, Math.floor((r.right - 1) / CELL));
-      const y0 = Math.max(0, Math.floor(r.top / CELL));
-      const y1 = Math.min(rows - 1, Math.floor((r.bottom - 1) / CELL));
-      for (let y = y0; y <= y1; y++) grid.fill(0, y * cols + x0, y * cols + x1 + 1);
-    }
-
-    // Exact squared Euclidean distance transform (Felzenszwalb & Huttenlocher),
-    // columns then rows.
-    const { f, d } = this;
-    for (let x = 0; x < cols; x++) {
-      for (let y = 0; y < rows; y++) f[y] = grid[y * cols + x];
-      this.edt1d(rows);
-      for (let y = 0; y < rows; y++) grid[y * cols + x] = d[y];
-    }
-    for (let y = 0; y < rows; y++) {
-      const o = y * cols;
-      for (let x = 0; x < cols; x++) f[x] = grid[o + x];
-      this.edt1d(cols);
-      for (let x = 0; x < cols; x++) grid[o + x] = d[x];
-    }
-
-    // Squared cell distance -> log-likelihood of a beam ending in that cell.
-    for (let i = 0; i < n; i++) {
-      const d2 = grid[i];
-      grid[i] = d2 < LUT_SIZE ? LOG_LIK_LUT[d2] : LOG_LIK_FAR;
-    }
   }
 
-  private edt1d(n: number) {
-    const { f, d, z, v } = this;
-    let k = 0;
-    v[0] = 0;
-    z[0] = -INF;
-    z[1] = INF;
-    for (let q = 1; q < n; q++) {
-      let s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
-      while (s <= z[k]) {
-        k--;
-        s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
-      }
-      k++;
-      v[k] = q;
-      z[k] = s;
-      z[k + 1] = INF;
-    }
-    k = 0;
-    for (let q = 0; q < n; q++) {
-      while (z[k + 1] < q) k++;
-      d[q] = (q - v[k]) * (q - v[k]) + f[v[k]];
-    }
-  }
-
-  lookup(x: number, y: number) {
-    if (x < 0 || y < 0 || x >= this.width || y >= this.height) return this.outside;
-    return this.logLik[((y / CELL) | 0) * this.cols + ((x / CELL) | 0)];
-  }
-
-  // Exact ray cast, used only for the one true sensor: distance from (x, y)
-  // along (c, s) to the first text box or screen edge.
+  // Distance from (x, y) along (c, s) to the first text box or screen edge.
   raycast(x: number, y: number, c: number, s: number) {
     let t = Infinity;
     if (c > 0) t = (this.width - x) / c;
@@ -178,11 +79,41 @@ export class World {
   }
 }
 
+// Probability of a reading given the expected range: Gaussian around it,
+// widening with distance, over a small floor so one bad reading (sensor bias,
+// a beam grazing a corner) can't zero a good particle.
+const SIGMA_HIT = 8; // px
+const SIGMA_HIT_PER_PX = 0.02;
+const Z_HIT = 0.95;
+const Z_RAND = 0.05;
+const logLikelihood = (reading: number, expected: number) => {
+  const sigma = SIGMA_HIT + SIGMA_HIT_PER_PX * expected;
+  const e = (reading - expected) / sigma;
+  return Math.log(Z_HIT * Math.exp(-0.5 * e * e) + Z_RAND);
+};
+
 // ---- the filter -----------------------------------------------------------------
 
-// The summed log-likelihood is tempered so each reading only nudges the
-// cloud: lower = slower, more visible convergence.
-const TEMPER = 0.35;
+// Process noise. Each particle carries its own dead-reckoning error velocity
+// (px/s): random acceleration, damped back toward zero (an Ornstein-Uhlenbeck
+// process). It's integrated every frame, so the cloud widens between readings
+// even while the cursor is still, and the readings pull it back in. Its
+// resting width is where the two balance, roughly sqrt(process x sensor
+// noise), so the cloud keeps breathing instead of collapsing to a point.
+const ERR_SIGMA = 45; // px/s: spread of the error velocity
+const ERR_TAU = 0.8; // s: how long an error velocity persists
+// Readings arrive every frame and aren't independent (sensor bias drifts
+// slowly), so each frame's log-likelihood is tempered. Sets the pace: at 0.03
+// the cloud locks on in ~1.5s and rests ~30px wide (rms); lower is slower and
+// wider.
+const TEMPER = 0.03;
+// Resample only when the effective sample size drops below this share of N.
+const RESAMPLE_AT = 0.5;
+// Roughening after resampling (Gordon, Salmond & Smith 1993): jitter each
+// state dimension by K * spread * N^(-1/d), d = 4 (x, y, vx, vy). Spread is
+// the standard deviation rather than the paper's max - min, so a few injected
+// particles across the screen don't blow up the jitter.
+const ROUGHEN_K = 0.5;
 // Augmented MCL: short- and long-run averages of the measurement likelihood.
 // When the short one drops below the long one (the cursor jumped, e.g. left
 // and re-entered the window), random particles are injected to re-localise.
@@ -193,10 +124,14 @@ const MAX_INJECT = 0.25;
 export class Mcl {
   x: Float32Array;
   y: Float32Array;
+  private vx: Float32Array;
+  private vy: Float32Array;
   private w: Float32Array;
   private lw: Float32Array;
   private nx: Float32Array;
   private ny: Float32Array;
+  private nvx: Float32Array;
+  private nvy: Float32Array;
   private wSlow = 0;
   private wFast = 0;
   // Weighted mean and covariance of the cloud: the position estimate.
@@ -206,10 +141,14 @@ export class Mcl {
   constructor(readonly n: number) {
     this.x = new Float32Array(n);
     this.y = new Float32Array(n);
+    this.vx = new Float32Array(n);
+    this.vy = new Float32Array(n);
     this.w = new Float32Array(n);
     this.lw = new Float32Array(n);
     this.nx = new Float32Array(n);
     this.ny = new Float32Array(n);
+    this.nvx = new Float32Array(n);
+    this.nvy = new Float32Array(n);
   }
 
   // Global localisation: no idea where the cursor is.
@@ -217,24 +156,32 @@ export class Mcl {
     for (let i = 0; i < this.n; i++) {
       this.x[i] = rand() * width;
       this.y[i] = rand() * height;
+      this.vx[i] = gauss() * ERR_SIGMA;
+      this.vy[i] = gauss() * ERR_SIGMA;
     }
+    this.w.fill(1 / this.n);
+    this.wSlow = this.wFast = 0;
     this.mean.x = width / 2;
     this.mean.y = height / 2;
   }
 
-  // Motion update from (noisy) odometry; each particle adds its own noise,
-  // growing with speed.
-  predict(dx: number, dy: number, width: number, height: number) {
-    const sd = 0.8 + 0.12 * Math.hypot(dx, dy);
-    const { x, y, n } = this;
+  // Motion update over dt seconds: the (noisy, biased) odometry delta plus
+  // each particle's own drifting error velocity.
+  predict(dx: number, dy: number, dt: number, width: number, height: number) {
+    const decay = Math.exp(-dt / ERR_TAU);
+    const kick = ERR_SIGMA * Math.sqrt(1 - decay * decay);
+    const { x, y, vx, vy, n } = this;
     for (let i = 0; i < n; i++) {
-      x[i] = Math.min(width - 1, Math.max(0, x[i] + dx + gauss() * sd));
-      y[i] = Math.min(height - 1, Math.max(0, y[i] + dy + gauss() * sd));
+      vx[i] = vx[i] * decay + gauss() * kick;
+      vy[i] = vy[i] * decay + gauss() * kick;
+      x[i] = Math.min(width - 1, Math.max(0, x[i] + dx + vx[i] * dt));
+      y[i] = Math.min(height - 1, Math.max(0, y[i] + dy + vy[i] * dt));
     }
   }
 
-  // Measurement update + resample. `ranges[b]` is beam b's reading, valid
-  // where `valid[b]` is 1.
+  // Measurement update. `ranges[b]` is beam b's reading, valid where
+  // `valid[b]` is 1. Weights carry over between calls; the cloud is resampled
+  // only once they've degenerated.
   correct(world: World, ranges: Float32Array, valid: Uint8Array) {
     const { x, y, w, lw, n } = this;
     let beams = 0;
@@ -247,8 +194,7 @@ export class Mcl {
       const px = x[i], py = y[i];
       for (let b = 0; b < BEAMS; b++) {
         if (!valid[b]) continue;
-        const r = ranges[b];
-        l += world.lookup(px + r * BEAM_COS[b], py + r * BEAM_SIN[b]);
+        l += logLikelihood(ranges[b], world.raycast(px, py, BEAM_COS[b], BEAM_SIN[b]));
       }
       lw[i] = l;
       if (l > maxL) maxL = l;
@@ -260,14 +206,15 @@ export class Mcl {
     this.wFast += ALPHA_FAST * (avg - this.wFast);
 
     let sum = 0;
-    for (let i = 0; i < n; i++) sum += w[i] = Math.exp((lw[i] - maxL) * TEMPER);
+    for (let i = 0; i < n; i++) sum += w[i] *= Math.exp((lw[i] - maxL) * TEMPER);
 
-    // Estimate: weighted mean and covariance.
-    let mx = 0, my = 0;
+    // Estimate: weighted mean and covariance; effective sample size.
+    let mx = 0, my = 0, sumSq = 0;
     for (let i = 0; i < n; i++) {
       w[i] /= sum;
       mx += w[i] * x[i];
       my += w[i] * y[i];
+      sumSq += w[i] * w[i];
     }
     let sxx = 0, syy = 0, sxy = 0;
     for (let i = 0; i < n; i++) {
@@ -282,25 +229,58 @@ export class Mcl {
     this.cov.yy = syy;
     this.cov.xy = sxy;
 
-    // Low-variance (systematic) resampling, O(n), with random injection.
+    if (1 / sumSq < n * RESAMPLE_AT) this.resample(world);
+  }
+
+  // Low-variance (systematic) resampling, O(n), with random injection, then
+  // roughening.
+  private resample(world: World) {
+    const { x, y, vx, vy, w, n, nx, ny, nvx, nvy } = this;
     const inject = Math.min(MAX_INJECT, Math.max(0, 1 - this.wFast / this.wSlow));
-    const { nx, ny } = this;
     const step = 1 / n;
     let u = rand() * step, c = w[0], j = 0;
     for (let i = 0; i < n; i++) {
       if (inject > 0 && rand() < inject) {
         nx[i] = rand() * world.width;
         ny[i] = rand() * world.height;
+        nvx[i] = gauss() * ERR_SIGMA;
+        nvy[i] = gauss() * ERR_SIGMA;
       } else {
         while (u > c && j < n - 1) c += w[++j];
         nx[i] = x[j];
         ny[i] = y[j];
+        nvx[i] = vx[j];
+        nvy[i] = vy[j];
       }
       u += step;
     }
-    this.x = nx;
-    this.y = ny;
-    this.nx = x;
-    this.ny = y;
+
+    // Roughening: copies of one particle would otherwise sit exactly on top
+    // of each other until process noise separates them.
+    let mx = 0, my = 0, mvx = 0, mvy = 0;
+    for (let i = 0; i < n; i++) {
+      mx += nx[i]; my += ny[i]; mvx += nvx[i]; mvy += nvy[i];
+    }
+    mx /= n; my /= n; mvx /= n; mvy /= n;
+    let sx = 0, sy = 0, svx = 0, svy = 0;
+    for (let i = 0; i < n; i++) {
+      sx += (nx[i] - mx) ** 2; sy += (ny[i] - my) ** 2;
+      svx += (nvx[i] - mvx) ** 2; svy += (nvy[i] - mvy) ** 2;
+    }
+    const k = ROUGHEN_K * Math.pow(n, -1 / 4);
+    sx = k * Math.sqrt(sx / n); sy = k * Math.sqrt(sy / n);
+    svx = k * Math.sqrt(svx / n); svy = k * Math.sqrt(svy / n);
+    for (let i = 0; i < n; i++) {
+      nx[i] = Math.min(world.width - 1, Math.max(0, nx[i] + gauss() * sx));
+      ny[i] = Math.min(world.height - 1, Math.max(0, ny[i] + gauss() * sy));
+      nvx[i] += gauss() * svx;
+      nvy[i] += gauss() * svy;
+    }
+
+    this.x = nx; this.nx = x;
+    this.y = ny; this.ny = y;
+    this.vx = nvx; this.nvx = vx;
+    this.vy = nvy; this.nvy = vy;
+    w.fill(step);
   }
 }
