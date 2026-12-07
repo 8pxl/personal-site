@@ -2,6 +2,11 @@ import "./v2.css";
 import ScrollWrapper from "@/components/scrollWrapper";
 import ParticleFilter from "./_components/particle-filter/ParticleFilter";
 import { Inter } from "next/font/google";
+import type { Viewport } from "next";
+
+// Phones tint the status bar / browser chrome with this: the page colour, so
+// the top of the screen reads as part of the page.
+export const viewport: Viewport = { themeColor: "#FFF8F1" };
 
 // Main text face: Inter as a variable font (weight and optical size axes),
 // self-hosted by next/font at build time.

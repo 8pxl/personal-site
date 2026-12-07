@@ -7,6 +7,12 @@ html:has(.v2) body {
   color: var(--color-fg);
 }
 
+/* Touch: no grey/blue flash over whatever's tapped (links and buttons have
+   their own hover/press styling). */
+html:has(.v2) {
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* PopIn's children start hidden (no flash before hydration); its entrance
    animates them in. */
 .pop-in > * {
