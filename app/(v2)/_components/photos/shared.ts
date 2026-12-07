@@ -4,10 +4,10 @@ export { photos, type Photo } from "@/content/photos";
 // candidate and the grid opens on images the carousel already loaded.
 export const PHOTO_SIZES = "(min-width: 640px) 520px, 360px";
 
-// The carousel's frames are this much narrower than their photos (0.25 =
-// the photo is 25% wider than the frame). Each photo shows its full height
+// The carousel's frames are this much narrower than their photos (0.4 =
+// the photo is 40% wider than the frame). Each photo shows its full height
 // and slides sideways across that slack as the frame crosses the screen.
-export const PARALLAX = 0.25;
+export const PARALLAX = 0.4;
 
 export const mod = (a: number, n: number) => ((a % n) + n) % n;
 
