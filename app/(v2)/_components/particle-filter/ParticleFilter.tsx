@@ -83,6 +83,7 @@ export default function ParticleFilter() {
 
     const world = new World();
     let textRects: Rect[] = [];
+    let lastMoveAt = 0;
     // Pop-ups that are showing right now (tooltips, link previews): the cloud
     // is erased over them entirely. Read each drawn frame; there are few.
     const covers: Rect[] = [];
@@ -147,7 +148,7 @@ export default function ParticleFilter() {
     const draw = (dt: number) => {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
-      drawCloud(ctx, { vw, vh, dt, n: PARTICLES, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects, covers: visibleCovers() });
+      drawCloud(ctx, { vw, vh, dt, n: PARTICLES, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects, covers: visibleCovers(), idle: (performance.now() - lastMoveAt) / 1000 });
     };
 
     // Moves the drawn dots toward the particles; returns whether they've
@@ -242,6 +243,7 @@ export default function ParticleFilter() {
       mouseX = e.clientX;
       mouseY = e.clientY;
       moved = true;
+      lastMoveAt = performance.now();
       if (!present) {
         // Coming back from outside the window: no odometry for the jump.
         // The first entry ever starts from the uniform spread; later ones
