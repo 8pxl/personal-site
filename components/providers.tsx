@@ -1,10 +1,9 @@
 "use client";
 
-import { startTransition, useEffect, useRef } from "react";
+import { startTransition, useRef } from "react";
 import { gsap } from "gsap";
 import { TransitionRouter } from "next-transition-router";
 import TransitionLayer from "./transition";
-import { markInitialLoadDone } from "./initialLoad";
 
 
 export default function Providers({ children }: { children: React.ReactNode }) {
@@ -23,7 +22,6 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   // which made transitions invisible if triggered right after load.
   const getDiagonal = () =>
     Math.sqrt(window.innerWidth ** 2 + window.innerHeight ** 2);
-  useEffect(markInitialLoadDone, []);
   return (
     <TransitionRouter
       auto={true}

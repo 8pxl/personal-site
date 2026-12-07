@@ -2,7 +2,6 @@
 
 import { gsap } from "gsap";
 import { useLayoutEffect, useRef } from "react";
-import { whenRevealed } from "./introGate";
 
 // Intro for a row of small items: each jumps in from the left along a real
 // parabola, as if tossed off an invisible conveyor belt. Horizontal speed is
@@ -10,10 +9,8 @@ import { whenRevealed } from "./introGate";
 // down), and it turns from -45deg to upright on the way, landing with a small
 // hop. The rightmost lands first (first off the belt), ~90ms apart.
 //
-// Children start hidden (CSS, so there's no flash before hydration). On a
-// first visit it waits for the bouncing-ball intro to hand over to the page;
-// otherwise (refresh, client navigation) it plays straight away. Reduced
-// motion: a plain fade.
+// Children start hidden (CSS, so there's no flash before hydration) and it
+// plays on load. Reduced motion: a plain fade.
 const STAGGER = 0.09;
 const JUMP = 0.5; // s from take-off to landing
 const DISTANCE = 36; // px travelled sideways
@@ -50,9 +47,8 @@ export default function PopIn({ className, children }: { className?: string; chi
       });
     };
 
-    const stop = whenRevealed(play);
+    play();
     return () => {
-      stop();
       tl?.kill();
     };
   }, []);

@@ -16,9 +16,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    // suppressHydrationWarning: the v2 intro's inline script may set
-    // data-intro-seen on <html> before React hydrates.
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en">
       <body>
         <Providers>{children}</Providers>
       </body>

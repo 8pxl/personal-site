@@ -7,7 +7,7 @@ html:has(.v2) body {
   color: var(--color-fg);
 }
 
-/* PopIn's children start hidden (no flash before hydration); its intro
+/* PopIn's children start hidden (no flash before hydration); its entrance
    animates them in. */
 .pop-in > * {
   opacity: 0;

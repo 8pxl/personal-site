@@ -3,7 +3,6 @@
 import Image from "next/image";
 import { gsap } from "gsap";
 import { useEffect, useRef } from "react";
-import { whenRevealed } from "./introGate";
 
 // A messy pile of photo prints.
 // - Click (or Enter / Space): the top print slides off, alternately to the
@@ -113,7 +112,7 @@ export default function PhotoStack() {
     };
     cycleRef.current = () => cycle(clickDir());
 
-    // Initial pile, dealt in when the page is revealed: bottom print first,
+    // Initial pile, dealt in on load: bottom print first,
     // ~140ms apart, each tossed up from below and alternately left / right,
     // over-rotated, and spinning down to its resting tilt with a small
     // overshoot as it lands. Prints start hidden in CSS (opacity-0), so the
@@ -122,29 +121,26 @@ export default function PhotoStack() {
       cards[card]!.style.zIndex = String(slot);
       gsap.set(cards[card], pose(slot));
     });
-    let deal: gsap.core.Timeline | null = null;
-    const stopDeal = whenRevealed(() => {
-      // After the text above has started revealing (it staggers in over
-      // ~0.25s), keeping the page's top-to-bottom order.
-      deal = gsap.timeline({ delay: 0.2 });
-      order.current.forEach((card, slot) => {
-        const el = cards[card]!;
-        const at = slot * 0.14;
-        if (reduce) {
-          deal!.to(el, { opacity: 1, duration: 0.3, ease: "power1.out" }, at);
-          return;
-        }
-        const side = slot % 2 === 0 ? -1 : 1;
-        const rest = pose(slot);
-        deal!
-          .fromTo(
-            el,
-            { x: rest.x + side * 36, y: rest.y + 48, rotation: rest.rotation + side * 12, scale: 1.03 },
-            { ...rest, duration: 0.55, ease: "back.out(1.2)" },
-            at
-          )
-          .fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "none" }, at);
-      });
+    // After the text above has started revealing (it staggers in over
+    // ~0.25s), keeping the page's top-to-bottom order.
+    const deal = gsap.timeline({ delay: 0.2 });
+    order.current.forEach((card, slot) => {
+      const el = cards[card]!;
+      const at = slot * 0.14;
+      if (reduce) {
+        deal.to(el, { opacity: 1, duration: 0.3, ease: "power1.out" }, at);
+        return;
+      }
+      const side = slot % 2 === 0 ? -1 : 1;
+      const rest = pose(slot);
+      deal
+        .fromTo(
+          el,
+          { x: rest.x + side * 36, y: rest.y + 48, rotation: rest.rotation + side * 12, scale: 1.03 },
+          { ...rest, duration: 0.55, ease: "back.out(1.2)" },
+          at
+        )
+        .fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "none" }, at);
     });
 
     // ---- dragging the top print ----
@@ -219,8 +215,7 @@ export default function PhotoStack() {
       root.removeEventListener("pointercancel", onUp);
       root.removeEventListener("pointerenter", onEnter);
       root.removeEventListener("pointerleave", onLeave);
-      stopDeal();
-      deal?.kill();
+      deal.kill();
       gsap.killTweensOf(cards);
     };
   }, []);

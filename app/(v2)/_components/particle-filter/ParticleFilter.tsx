@@ -122,16 +122,6 @@ export default function ParticleFilter() {
     let settled = true; // drawn dots have caught up with the particles
     let moved = false; // pointer moved since the last filter step
     let lastActivity = 0; // for renderers that keep fading after settling
-    // Hold off while the intro covers the page, so the filter doesn't
-    // converge out of sight; it starts from a uniform spread on reveal.
-    const intro = document.querySelector(".intro");
-    let active = !intro || getComputedStyle(intro).display === "none";
-    const onIntroEnd = (e: AnimationEvent) => {
-      if (e.animationName !== "intro-out") return;
-      active = true;
-      scattered = false;
-      kidnapped = true;
-    };
 
     const resize = () => {
       vw = window.innerWidth;
@@ -172,7 +162,6 @@ export default function ParticleFilter() {
     // still cursor gets a still cloud. Otherwise it just finishes gliding the
     // dots into place, then does nothing.
     const tick = (_time: number, deltaMs: number) => {
-      if (!active) return;
       // Nothing on screen until the cursor first moves: then the particles
       // appear spread across the page and start converging.
       if (!everPresent) return;
@@ -280,7 +269,6 @@ export default function ParticleFilter() {
     document.documentElement.addEventListener("pointerleave", onLeave);
     window.addEventListener("blur", onLeave);
     document.addEventListener("visibilitychange", onVisibility);
-    document.addEventListener("animationend", onIntroEnd);
     const ro = new ResizeObserver(() => { mapDirty = true; });
     if (root) ro.observe(root);
     document.fonts?.ready.then(() => { mapDirty = true; });
@@ -295,7 +283,6 @@ export default function ParticleFilter() {
       document.documentElement.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("blur", onLeave);
       document.removeEventListener("visibilitychange", onVisibility);
-      document.removeEventListener("animationend", onIntroEnd);
     };
   }, []);
 
