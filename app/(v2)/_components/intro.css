@@ -7,7 +7,10 @@
 
    Timeline (s): hold 0-0.25 | fall to impact 1 at 0.80 | rebound to 55% of
    the drop and back, impact 2 at 1.54 | rebound to 20%, impact 3 at 2.03 |
-   burst 2.03-3.83 | fade 3.85-4.20. Rebound times follow gravity: each hop
+   burst from 2.03 | fade 2.55-2.90. The burst covers even the farthest
+   corner ~0.35s in (easeOutCubic), so the fade starts just after that rather
+   than when the burst finishes (3.83): waiting left ~1.5s of blank screen.
+   It keeps growing, unseen, under the fade. Rebound times follow gravity: each hop
    takes sqrt(its height) of the first fall's time. */
 
 .intro {
@@ -20,7 +23,7 @@
   inset: 0;
   z-index: 100;
   background: var(--color-fg);
-  animation: intro-out 350ms cubic-bezier(0.23, 1, 0.32, 1) 3.85s forwards;
+  animation: intro-out 350ms cubic-bezier(0.23, 1, 0.32, 1) 2.55s forwards;
 }
 
 /* Already played in this tab (set by the inline script before first paint). */
