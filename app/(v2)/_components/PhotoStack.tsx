@@ -194,7 +194,7 @@ export default function PhotoStack() {
   }, []);
 
   return (
-    <section aria-label="Photos of me" className="mt-24 flex justify-center">
+    <section data-reveal aria-label="Photos of me" className="mt-24 flex justify-center">
       <div
         ref={rootRef}
         // The pile's resting footprint is an obstacle for the particle

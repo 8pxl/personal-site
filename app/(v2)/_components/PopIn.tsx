@@ -2,6 +2,7 @@
 
 import { gsap } from "gsap";
 import { useLayoutEffect, useRef } from "react";
+import { whenRevealed } from "./introGate";
 
 // Intro for a row of small items: each jumps in from the left along a real
 // parabola, as if tossed off an invisible conveyor belt. Horizontal speed is
@@ -49,29 +50,9 @@ export default function PopIn({ className, children }: { className?: string; chi
       });
     };
 
-    // Waiting on the intro? It's showing unless a refresh already marked it
-    // seen (or this page arrived by client navigation, without one).
-    const intro = document.querySelector(".intro");
-    const introShowing =
-      !!intro && !document.documentElement.hasAttribute("data-intro-seen") && getComputedStyle(intro).display !== "none";
-    if (!introShowing) {
-      play();
-      return () => { tl?.kill(); };
-    }
-    // Start as the intro begins fading away, so the pop lands on the reveal.
-    // (With reduced motion that fade starts at 0.2s, possibly before this
-    // runs: if it's already under way, play now.)
-    const fade = intro!.getAnimations().find((a) => (a as CSSAnimation).animationName === "intro-out");
-    if (fade && fade.effect?.getComputedTiming().progress != null) {
-      play();
-      return () => { tl?.kill(); };
-    }
-    const onIntro = (e: AnimationEvent) => {
-      if (e.animationName === "intro-out") play();
-    };
-    document.addEventListener("animationstart", onIntro);
+    const stop = whenRevealed(play);
     return () => {
-      document.removeEventListener("animationstart", onIntro);
+      stop();
       tl?.kill();
     };
   }, []);

@@ -12,3 +12,8 @@ html:has(.v2) body {
 .pop-in > * {
   opacity: 0;
 }
+
+/* Page-load entrance (RevealOnLoad): hidden until it plays. */
+[data-reveal] {
+  opacity: 0;
+}

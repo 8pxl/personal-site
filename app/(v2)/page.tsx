@@ -5,6 +5,7 @@ import VideoTile from "./_components/VideoTile";
 import Socials from "./_components/Socials";
 import PhotoStack from "./_components/PhotoStack";
 import WhatIsThis from "./_components/WhatIsThis";
+import RevealOnLoad from "./_components/RevealOnLoad";
 
 const VIDEOS = [
   { src: "/assets/r1.mp4", label: "VEX robot" },
@@ -21,16 +22,16 @@ export default function Home() {
     <div className="min-h-screen px-6 sm:px-[15vw] lg:px-[27vw]">
       <Link href="/v1" className="absolute top-4 left-6 text-accent underline">v1</Link>
       <header className="pt-32">
-        <div className="flex items-center justify-between gap-6">
+        <div data-reveal className="flex items-center justify-between gap-6">
           <h1 className={`${peralta.className} w-fit text-3xl text-accent`}>keijay</h1>
           <Socials />
         </div>
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">
-          <p>
+          <p data-reveal>
             builds reliably unreliable robots, writes (wrote) code, climbs esoteric rocks, eats scrumptious food,
             takes photos
           </p>
-          <p>
+          <p data-reveal>
             currently studying cs at{" "}
             <PreviewLink
               href="https://www.gatech.edu"
@@ -61,7 +62,7 @@ export default function Home() {
             (yc w24).
           </p>
           {/* Only where the filter runs: a mouse that can hover. */}
-          <p className="hidden [@media(hover:hover)_and_(pointer:fine)]:block">
+          <p data-reveal className="hidden [@media(hover:hover)_and_(pointer:fine)]:block">
             <WhatIsThis />
           </p>
         </div>
@@ -69,9 +70,13 @@ export default function Home() {
       <PhotoStack />
       <section className="mt-24 flex flex-col gap-6 pb-32">
         {VIDEOS.map((v) => (
-          <VideoTile key={v.src} src={v.src} label={v.label} />
+          <div key={v.src} data-reveal>
+            <VideoTile src={v.src} label={v.label} />
+          </div>
         ))}
       </section>
+      {/* Fades and slides every [data-reveal] block in, top to bottom. */}
+      <RevealOnLoad />
     </div>
   );
 }
