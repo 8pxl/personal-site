@@ -38,16 +38,17 @@ export const DEFAULTS = Object.fromEntries([...KNOBS.map((k) => [k.key, k.def]),
 // `open`: the tooltip holding the knobs is pinned open. Turning awesome mode
 // on opens it; it can be closed (and reopened) without turning it off.
 type State = { on: boolean; open: boolean; values: Values };
-let state: State = { on: false, open: false, values: { ...DEFAULTS } };
+// The debug view starts on in awesome mode (DEFAULTS, with it off, is what
+// the filter runs when awesome mode is off); switched off, it stays off.
+let state: State = { on: false, open: false, values: { ...DEFAULTS, debug: true } };
 const listeners = new Set<() => void>();
 
 export const mclSettings = {
   get: () => state,
   // What the filter runs with: the panel's values while awesome mode is on.
   effective: (): Values => (state.on ? state.values : DEFAULTS),
-  // Turning it on also turns the debug view on (it can be switched off).
   setOn(on: boolean) {
-    state = { ...state, on, open: on, values: on ? { ...state.values, debug: true } : state.values };
+    state = { ...state, on, open: on };
     listeners.forEach((l) => l());
   },
   setOpen(open: boolean) {
