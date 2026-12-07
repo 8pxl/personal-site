@@ -141,7 +141,7 @@ for (let i = 0; i < LL_TABLE.length; i++) {
   LL_TABLE[i] = Math.log(Z_HIT * Math.exp(-0.5 * e * e) + Z_RAND);
 }
 const LL_FLOOR = Math.log(Z_RAND);
-export const logLikelihood = (reading: number, expected: number) => {
+const logLikelihood = (reading: number, expected: number) => {
   const e = Math.abs(reading - expected) / (SIGMA_HIT + SIGMA_HIT_PER_PX * expected);
   return e < LL_MAX ? LL_TABLE[(e * LL_RES + 0.5) | 0] : LL_FLOOR;
 };
@@ -160,7 +160,7 @@ const ERR_TAU = 0.8; // s: how long an error velocity persists
 // slowly), so each frame's log-likelihood is tempered. Sets the pace: at 0.03
 // the cloud locks on in ~1.5s and rests ~30px wide (rms); lower is slower and
 // wider.
-export const TEMPER = 0.03;
+const TEMPER = 0.03;
 // Resampled every step, not only when the effective sample size drops below
 // N/2: every dot is drawn alike, so particles drifting off while their weight
 // fades would visibly widen the cloud until a delayed resample snapped it
