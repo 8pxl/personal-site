@@ -1,11 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import PhotoGrid, { type GridStart } from "./PhotoGrid";
+import { usePathname, useRouter } from "next/navigation";
+import { photoName, setPendingStart } from "./store";
 import { HEADING_SCROLL } from "../work/WorkHeader";
 import { PARALLAX, PHOTO_SIZES, mod, photos, pushSample, releaseVelocity } from "./shared";
 
@@ -31,7 +32,8 @@ const FIRST =
 // - While it moves fast the frames shrink a touch, and settle back.
 // - It rises and fades in on the "photos" heading's scroll clock, exactly in
 //   step with it (like the first work video under "things").
-// - Clicking a photo opens the grid (PhotoGrid), the photo growing into
+// - Clicking a photo opens the grid at /photos?p=<photo> (over this page:
+//   an intercepted route, no page wipe), the photo growing into
 //   its place there.
 // Frames are sized from the strip's height (CSS) and each photo's aspect
 // ratio less the parallax slack; JS only places them. The loop only runs while the strip is on
@@ -47,9 +49,10 @@ export default function PhotoCarousel() {
   const suppressClick = useRef(false);
   const bringIntoView = useRef<(i: number) => void>(() => {});
   const resume = useRef<() => void>(() => {});
-  const [grid, setGrid] = useState<GridStart | null>(null);
+  const router = useRouter();
+  const gridIsOpen = usePathname() === "/photos";
   const gridOpen = useRef(false);
-  gridOpen.current = grid !== null;
+  gridOpen.current = gridIsOpen;
 
   useEffect(() => {
     const track = trackRef.current;
@@ -274,10 +277,13 @@ export default function PhotoCarousel() {
     return () => mm.revert();
   });
 
+  // Fetch the grid's route ahead of time so a click opens it at once.
+  useEffect(() => router.prefetch("/photos"), [router]);
+
   // Restart the loop when the grid closes.
   useEffect(() => {
-    if (!grid) resume.current();
-  }, [grid]);
+    if (!gridIsOpen) resume.current();
+  }, [gridIsOpen]);
 
   // `keyboard`: opened with Enter/Space (a click with no pointer), so focus
   // comes back to the photo on close. With a pointer it doesn't, which
@@ -289,7 +295,8 @@ export default function PhotoCarousel() {
     }
     const frame = frames.current[i];
     if (!frame) return;
-    setGrid({ index: i, rect: frame.getBoundingClientRect(), shift: shifts.current[i] ?? 0, keyboard });
+    setPendingStart({ index: i, rect: frame.getBoundingClientRect(), shift: shifts.current[i] ?? 0, keyboard });
+    router.push(`/photos?p=${encodeURIComponent(photoName(i))}`, { scroll: false });
   };
 
   return (
@@ -327,12 +334,6 @@ export default function PhotoCarousel() {
           </button>
         ))}
       </div>
-      {grid && (
-        <PhotoGrid
-          start={grid}
-          onClose={() => setGrid(null)}
-        />
-      )}
     </div>
   );
 }

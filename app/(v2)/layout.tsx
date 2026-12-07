@@ -9,11 +9,14 @@ const inter = Inter({ subsets: ["latin"], axes: ["opsz"] });
 
 // v2: a blank slate on the shared plumbing (page transitions from the root
 // layout, smooth scrolling and scroll restoration from ScrollWrapper).
-export default function V2Layout({ children }: { children: React.ReactNode }) {
+// `modal`: the @modal slot, where /photos opens over the current page when
+// it's navigated to from inside the site (see @modal/(.)photos).
+export default function V2Layout({ children, modal }: { children: React.ReactNode; modal: React.ReactNode }) {
   return (
     <div className={`v2 ${inter.className}`}>
       <ScrollWrapper moving={<>{children}</>} />
       <ParticleFilter />
+      {modal}
     </div>
   );
 }

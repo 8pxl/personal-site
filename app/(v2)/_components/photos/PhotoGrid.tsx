@@ -5,12 +5,24 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { gsap } from "gsap";
 import { ScrollSmoother } from "gsap/ScrollSmoother";
-import { PHOTO_SIZES, mod, photos, pushSample, releaseVelocity } from "./shared";
+import {
+  PHOTO_SIZES,
+  mod,
+  photos,
+  pushSample,
+  releaseVelocity,
+} from "./shared";
 
-// Where the grid opens from: the carousel frame that was clicked, how far
-// its photo was slid inside it (parallax, px), and whether it was opened
+// Where the grid opens from: the photo to centre, the carousel frame that
+// was clicked (null when there's none, e.g. /photos loaded directly), how
+// far its photo was slid inside it (parallax, px), and whether it was opened
 // from the keyboard (then focus moves in and back out again).
-export type GridStart = { index: number; rect: DOMRect; shift: number; keyboard: boolean };
+export type GridStart = {
+  index: number;
+  rect: DOMRect | null;
+  shift: number;
+  keyboard: boolean;
+};
 
 const COLS = 8;
 const ROWS = 5; // 40 cells for 39 photos: the last cell repeats the first
@@ -22,7 +34,11 @@ const THROW = 0.3; // s of release velocity carried on as a glide
 // Cells are square. They're at least big enough that the grid is a column
 // and a row wider than the screen each way, so wrapping never shows a seam.
 function measure(vw: number, vh: number) {
-  const cell = Math.max(vw >= 640 ? 340 : 220, vw / (COLS - 2), vh / (ROWS - 2));
+  const cell = Math.max(
+    vw >= 640 ? 340 : 220,
+    vw / (COLS - 2),
+    vh / (ROWS - 2),
+  );
   return { cell, W: COLS * cell, H: ROWS * cell };
 }
 
@@ -38,7 +54,10 @@ function box(i: number, cell: number) {
 function centre(i: number, cell: number) {
   const c = i % COLS;
   const r = Math.floor(i / COLS);
-  return { x: c * cell + cell / 2, y: r * cell + cell / 2 + (c % 2) * (cell / 2) };
+  return {
+    x: c * cell + cell / 2,
+    y: r * cell + cell / 2 + (c % 2) * (cell / 2),
+  };
 }
 
 // Full-screen grid of every photo that wraps forever in both directions, so
@@ -56,7 +75,13 @@ function centre(i: number, cell: number) {
 //   enlarged copy starts on the grid-sized image (already loaded) and fades
 //   up a sharper one once that arrives.
 // Reduced motion: opens and closes with a short fade; no glide.
-export default function PhotoGrid({ start, onClose }: { start: GridStart; onClose: () => void }) {
+export default function PhotoGrid({
+  start,
+  onClose,
+}: {
+  start: GridStart;
+  onClose: () => void;
+}) {
   const rootRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -74,15 +99,26 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
   // When the photo was lifted out: the click that ended the press can land
   // on the new overlay, which shouldn't put it straight back.
   const focusedAt = useRef(0);
-  const [size, setSize] = useState(() => ({ vw: window.innerWidth, vh: window.innerHeight }));
+  const [size, setSize] = useState(() => ({
+    vw: window.innerWidth,
+    vh: window.innerHeight,
+  }));
   const { cell } = measure(size.vw, size.vh);
   // Latest size for the frame loop and listeners, which are set up once.
   const sizeRef = useRef(size);
   sizeRef.current = size;
-  const [reduce] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [reduce] = useState(
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
 
   // Pan state lives across resizes (scaled with the cell size).
-  const pan = useRef<{ x: number; y: number; tx: number; ty: number; cell: number } | null>(null);
+  const pan = useRef<{
+    x: number;
+    y: number;
+    tx: number;
+    ty: number;
+    cell: number;
+  } | null>(null);
   if (!pan.current) {
     const c = centre(start.index, cell);
     const x = c.x - size.vw / 2;
@@ -136,32 +172,61 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
   useLayoutEffect(() => {
     const ctx = gsap.context(() => {
       if (reduce) {
-        gsap.from(rootRef.current, { autoAlpha: 0, duration: 0.15, ease: "power1.out" });
+        gsap.from(rootRef.current, {
+          autoAlpha: 0,
+          duration: 0.15,
+          ease: "power1.out",
+        });
         return;
       }
-      gsap.from(bgRef.current, { opacity: 0, duration: 0.35, ease: "power2.out" });
-      gsap.from(closeRef.current, { opacity: 0, duration: 0.3, delay: 0.25, ease: "power2.out" });
+      gsap.from(bgRef.current, {
+        opacity: 0,
+        duration: 0.35,
+        ease: "power2.out",
+      });
+      gsap.from(closeRef.current, {
+        opacity: 0,
+        duration: 0.3,
+        delay: 0.25,
+        ease: "power2.out",
+      });
 
       // The clicked photo: from its frame's rect to the middle of the screen.
+      // With no frame to come from it fades up with the rest, first.
       const i = start.index;
       const b = box(i, cell);
-      // The frame shows the photo's full height, so heights set the scale.
-      // The photo's centre sat `shift` px off the frame's; the box starts
-      // there, clipped to the frame's width, and the clip opens out.
       const r = start.rect;
-      const s = r.height / b.h;
-      const dx = r.left + r.width / 2 + start.shift - size.vw / 2;
-      const dy = r.top + r.height / 2 - size.vh / 2;
-      const fw = r.width / s; // frame width in the box's own px
-      const left = b.w / 2 - start.shift / s - fw / 2;
-      const right = b.w / 2 + start.shift / s - fw / 2;
-      const radius = 12; // rounded-xl
-      gsap.from(boxes.current[i], { x: dx, y: dy, scale: s, duration: 0.65, ease: "power3.out" });
-      gsap.fromTo(
-        boxes.current[i],
-        { clipPath: `inset(0px ${right}px 0px ${left}px round ${radius / s}px)` },
-        { clipPath: `inset(0px 0px 0px 0px round ${radius}px)`, duration: 0.65, ease: "power3.out", clearProps: "clipPath" }
-      );
+      if (r) {
+        // The frame shows the photo's full height, so heights set the scale.
+        // The photo's centre sat `shift` px off the frame's; the box starts
+        // there, clipped to the frame's width, and the clip opens out.
+        const s = r.height / b.h;
+        const dx = r.left + r.width / 2 + start.shift - size.vw / 2;
+        const dy = r.top + r.height / 2 - size.vh / 2;
+        const fw = r.width / s; // frame width in the box's own px
+        const left = b.w / 2 - start.shift / s - fw / 2;
+        const right = b.w / 2 + start.shift / s - fw / 2;
+        const radius = 12; // rounded-xl
+        gsap.from(boxes.current[i], {
+          x: dx,
+          y: dy,
+          scale: s,
+          duration: 0.65,
+          ease: "power3.out",
+        });
+        gsap.fromTo(
+          boxes.current[i],
+          {
+            clipPath: `inset(0px ${right}px 0px ${left}px round ${radius / s}px)`,
+          },
+          {
+            clipPath: `inset(0px 0px 0px 0px round ${radius}px)`,
+            duration: 0.65,
+            ease: "power3.out",
+            clearProps: "clipPath",
+          },
+        );
+      }
 
       // The rest: fade up around it, nearest first.
       const others: HTMLDivElement[] = [];
@@ -170,7 +235,7 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
       const { W, H } = measure(size.vw, size.vh);
       for (let j = 0; j < COLS * ROWS; j++) {
         const el = boxes.current[j];
-        if (j === i || !el) continue;
+        if ((r && j === i) || !el) continue;
         const c = centre(j, cell);
         // Shortest wrapped distance, in cells.
         const ddx = Math.abs(mod(c.x - ci.x + W / 2, W) - W / 2);
@@ -224,11 +289,23 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
     focusedAt.current = performance.now();
     const ctx = gsap.context(() => {
       if (reduce) {
-        gsap.from(lbRef.current, { opacity: 0, duration: 0.15, ease: "power1.out" });
+        gsap.from(lbRef.current, {
+          opacity: 0,
+          duration: 0.15,
+          ease: "power1.out",
+        });
         return;
       }
-      gsap.from(lbBgRef.current, { opacity: 0, duration: 0.3, ease: "power2.out" });
-      gsap.from(lbPhotoRef.current, { ...fromTile(focused), duration: 0.5, ease: "power3.out" });
+      gsap.from(lbBgRef.current, {
+        opacity: 0,
+        duration: 0.3,
+        ease: "power2.out",
+      });
+      gsap.from(lbPhotoRef.current, {
+        ...fromTile(focused),
+        duration: 0.5,
+        ease: "power3.out",
+      });
     }, lbRef);
     return () => ctx.revert();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -237,7 +314,12 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
   // Put back: the copy shrinks into the tile's spot, then the tile shows.
   const unfocus = () => {
     const i = focusedRef.current;
-    if (i === null || unfocusing.current || performance.now() - focusedAt.current < 250) return;
+    if (
+      i === null ||
+      unfocusing.current ||
+      performance.now() - focusedAt.current < 250
+    )
+      return;
     unfocusing.current = true;
     const done = () => {
       const tile = boxes.current[i];
@@ -245,11 +327,21 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
       setFocused(null);
     };
     if (reduce) {
-      gsap.to(lbRef.current, { opacity: 0, duration: 0.15, ease: "power1.out", onComplete: done });
+      gsap.to(lbRef.current, {
+        opacity: 0,
+        duration: 0.15,
+        ease: "power1.out",
+        onComplete: done,
+      });
       return;
     }
     gsap.to(lbBgRef.current, { opacity: 0, duration: 0.3, ease: "power2.out" });
-    gsap.to(lbPhotoRef.current, { ...fromTile(i), duration: 0.35, ease: "power2.out", onComplete: done });
+    gsap.to(lbPhotoRef.current, {
+      ...fromTile(i),
+      duration: 0.35,
+      ease: "power2.out",
+      onComplete: done,
+    });
   };
 
   // Panning, the frame loop, keys, and pausing the page.
@@ -257,7 +349,9 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
     const root = rootRef.current!;
     const smoother = ScrollSmoother.get();
     smoother?.paused(true);
-    const before = start.keyboard ? (document.activeElement as HTMLElement | null) : null;
+    const before = start.keyboard
+      ? (document.activeElement as HTMLElement | null)
+      : null;
     // From the keyboard, focus moves in. From a pointer the dialog itself
     // takes it (no ring), and Tab still lands on "close".
     if (start.keyboard) closeRef.current?.focus({ preventScroll: true });
@@ -265,7 +359,8 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
 
     const p = pan.current!;
     let dragging = false;
-    let raf = 0, prev = 0;
+    let raf = 0,
+      prev = 0;
     const tick = (now: number) => {
       const dt = prev ? Math.min((now - prev) / 1000, 0.05) : 1 / 60;
       prev = now;
@@ -299,9 +394,18 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
     let pressed: { tile: number | null; x: number; y: number } | null = null;
     const samples: { t: number; x: number; y: number }[] = [];
     const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 || focusedRef.current !== null || (e.target as Element).closest("button")) return;
+      if (
+        e.button !== 0 ||
+        focusedRef.current !== null ||
+        (e.target as Element).closest("button")
+      )
+        return;
       const t = (e.target as Element).closest<HTMLElement>("[data-tile]");
-      pressed = { tile: t ? Number(t.dataset.tile) : null, x: e.clientX, y: e.clientY };
+      pressed = {
+        tile: t ? Number(t.dataset.tile) : null,
+        x: e.clientX,
+        y: e.clientY,
+      };
       down = { id: e.pointerId, x: e.clientX, y: e.clientY };
       dragging = true;
       samples.length = 0;
@@ -354,7 +458,8 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
       wake();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return focusedRef.current !== null ? unfocus() : close();
+      if (e.key === "Escape")
+        return focusedRef.current !== null ? unfocus() : close();
       if (e.key === "Tab") {
         // The close button is the only stop in here.
         e.preventDefault();
@@ -375,7 +480,8 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
       p.ty += m[1];
       wake();
     };
-    const onResize = () => setSize({ vw: window.innerWidth, vh: window.innerHeight });
+    const onResize = () =>
+      setSize({ vw: window.innerWidth, vh: window.innerHeight });
 
     root.addEventListener("pointerdown", onDown);
     root.addEventListener("pointermove", onMove);
@@ -394,7 +500,8 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
       smoother?.paused(false);
-      if (before && before !== document.body) before.focus({ preventScroll: true });
+      if (before && before !== document.body)
+        before.focus({ preventScroll: true });
     };
     // Everything here reads the latest state through refs, so it runs once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -433,13 +540,24 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
               }}
               className="relative h-full w-full overflow-hidden rounded-xl bg-fg/5"
             >
-              <Image src={p.src} alt="" fill sizes={PHOTO_SIZES} draggable={false} className="object-cover" />
+              <Image
+                src={p.src}
+                alt=""
+                fill
+                sizes={PHOTO_SIZES}
+                draggable={false}
+                className="object-cover"
+              />
             </div>
           </div>
         );
       })}
       {focused !== null && (
-        <div ref={lbRef} className="v2-zoom-out absolute inset-0 z-10" onClick={unfocus}>
+        <div
+          ref={lbRef}
+          className="v2-zoom-out absolute inset-0 z-10"
+          onClick={unfocus}
+        >
           <div ref={lbBgRef} className="absolute inset-0 bg-bg/90" />
           <div
             ref={lbPhotoRef}
@@ -460,7 +578,13 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
               fill
               sizes="100vw"
               draggable={false}
-              onLoad={(e) => gsap.to(e.currentTarget, { opacity: 1, duration: 0.2, ease: "power1.out" })}
+              onLoad={(e) =>
+                gsap.to(e.currentTarget, {
+                  opacity: 1,
+                  duration: 0.2,
+                  ease: "power1.out",
+                })
+              }
               className="object-cover opacity-0"
             />
           </div>
@@ -475,6 +599,6 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
         close
       </button>
     </div>,
-    target
+    target,
   );
 }
