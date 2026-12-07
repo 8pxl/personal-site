@@ -32,26 +32,31 @@ export default function Home() {
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">
           <p data-reveal style={reveal(1)}>
             builds reliably unreliable{" "}
-            <HoverNote
-              id="robot-note"
-              note="a robot i'm particularly proud of"
-              image={{ src: "/links/robot.jpg", width: 800, height: 533 }}
-            >
-              robots
-            </HoverNote>
-            , <s className="text-fg/50">writes</s> wrote code, climbs esoteric rocks, eats scrumptious food,
+            <span className="whitespace-nowrap">
+              <HoverNote
+                id="robot-note"
+                note="a robot i'm particularly proud of"
+                image={{ src: "/links/robot.jpg", width: 800, height: 533 }}
+              >
+                robots
+              </HoverNote>
+              ,
+            </span> <s className="text-fg/50">writes</s> wrote code, climbs esoteric rocks, eats scrumptious food,
             takes pretty{" "}
             {/* Opens the photo grid over the page (the intercepted /photos
                 route), like clicking the carousel: no page wipe. */}
-            <HoverNote
-              id="photos-note"
-              href="/photos"
-              note="check them out!"
-              image={{ src: "/photos/DSC00831.jpg", width: 2048, height: 1365 }}
-            >
-              photos
-            </HoverNote>
-            , etc etc.
+            <span className="whitespace-nowrap">
+              <HoverNote
+                id="photos-note"
+                href="/photos"
+                note="check them out!"
+                image={{ src: "/photos/DSC00831.jpg", width: 2048, height: 1365 }}
+              >
+                photos
+              </HoverNote>
+              ,
+            </span>{" "}
+            etc etc.
           </p>
           <p data-reveal style={reveal(2)}>
             currently studying{" "}
@@ -59,19 +64,22 @@ export default function Home() {
               computer science
             </HoverNote>{" "}
             at{" "}
-            <PreviewLink
-              href="https://www.gatech.edu"
-              icon="/links/gatech-icon.png"
-              iconScale={0.92}
-              preview="/links/gatech-campus.jpg"
-              previewSize={[640, 376]}
-              name="Georgia Tech"
-              domain="gatech.edu"
-              description="the best university, obviously"
-            >
-              georgia tech
-            </PreviewLink>
-            , previously working at{" "}
+            <span className="whitespace-nowrap">
+              <PreviewLink
+                href="https://www.gatech.edu"
+                icon="/links/gatech-icon.png"
+                iconScale={0.92}
+                preview="/links/gatech-campus.jpg"
+                previewSize={[640, 376]}
+                name="Georgia Tech"
+                domain="gatech.edu"
+                description="the best university, obviously"
+              >
+                georgia tech
+              </PreviewLink>
+              ,
+            </span>{" "}
+            previously working at{" "}
             <PreviewLink
               href="https://www.respan.ai"
               icon="/links/respan-icon.svg"
@@ -86,35 +94,40 @@ export default function Home() {
               respan
             </PreviewLink>{" "}
             (yc w24). spending next summer in costa mesa with{" "}
-            <PreviewLink
-              href="https://www.anduril.com"
-              icon="/links/anduril-icon.png"
-              iconScale={0.95}
-              preview="/links/anduril-logo.png"
-              previewSize={[743, 413]}
-              name="Anduril"
-              domain="anduril.com"
-              description="defense technology, headquartered in costa mesa"
-            >
-              anduril
-            </PreviewLink>
-            .
+            <span className="whitespace-nowrap">
+              <PreviewLink
+                href="https://www.anduril.com"
+                icon="/links/anduril-icon.png"
+                iconScale={0.95}
+                preview="/links/anduril-logo.png"
+                previewSize={[743, 413]}
+                name="Anduril"
+                domain="anduril.com"
+                description="defense technology, headquartered in costa mesa"
+              >
+                anduril
+              </PreviewLink>
+              .
+            </span>
           </p>
           <p data-reveal style={reveal(3)}>
             and even more previously competing in{" "}
-            <PreviewLink
-              href="https://www.vexrobotics.com"
-              icon="/links/vex-icon.png"
-              iconScale={1}
-              preview="/links/vex-logo.png"
-              previewSize={[800, 432]}
-              name="VEX Robotics"
-              domain="vexrobotics.com"
-              description="the world's largest robotics competition"
-            >
-              vex robotics
-            </PreviewLink>
-            , breaking the world record in back-to-back
+            <span className="whitespace-nowrap">
+              <PreviewLink
+                href="https://www.vexrobotics.com"
+                icon="/links/vex-icon.png"
+                iconScale={1}
+                preview="/links/vex-logo.png"
+                previewSize={[800, 432]}
+                name="VEX Robotics"
+                domain="vexrobotics.com"
+                description="the world's largest robotics competition"
+              >
+                vex robotics
+              </PreviewLink>
+              ,
+            </span>{" "}
+            breaking the world record in back-to-back
             seasons, ranking #1 globally.
           </p>
           {/* Only where the filter runs: a mouse that can hover. */}
