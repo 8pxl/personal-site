@@ -499,16 +499,22 @@ function massLevels(shares: number[]) {
 // 2. Probability: rings around the smallest regions holding 90% and 50% of
 //    the particles, instead of fixed densities. Ring size means the same
 //    thing every time: "90% sure it's in here".
+//    Toned down: lighter, thinner lines that fade in later and more slowly.
+const PROB_HIDDEN_ABOVE = 400; // px rms
+const PROB_FULL_BELOW = 120;
+const PROB_FADE_IN = 0.8; // s
+let probShown = 0;
 const probability: Renderer = {
   name: "Probability",
-  lingerMs: 1500,
+  lingerMs: 2500,
   draw(ctx, s) {
     drawSearchDots(ctx, s, 0.4 * confidenceFade(s));
     contourField.update(s);
     const [outer, inner] = massLevels([0.9, 0.5]);
-    const vis = ringVisibility(s);
-    strokeChains(ctx, contourChains(outer), s.fg, 0.35 * vis, 1.25, false);
-    strokeChains(ctx, contourChains(inner), s.fg, 0.8 * vis, 1.25, false);
+    const target = 1 - smoothstep(PROB_FULL_BELOW, PROB_HIDDEN_ABOVE, spread(s));
+    probShown = target < probShown ? target : probShown + (target - probShown) * ease(s.dt, PROB_FADE_IN);
+    strokeChains(ctx, contourChains(outer), s.fg, 0.22 * probShown, 1, false);
+    strokeChains(ctx, contourChains(inner), s.fg, 0.55 * probShown, 1, false);
   },
 };
 
