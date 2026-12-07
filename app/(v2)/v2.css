@@ -12,9 +12,9 @@ html:has(.v2) body {
 }
 
 /* A soft halo behind a block of text: whatever is behind it (the particle
-   cloud, its trails and rings) is blurred and faded, so the text stays
-   legible and the cloud seems to pass underneath. Feathered on all sides by
-   two intersected gradient masks so it never reads as a box. */
+   cloud, its trails and rings) is faded toward the page colour, so the text
+   stays legible and the cloud seems to pass underneath. Feathered on all
+   sides by two intersected gradient masks so it never reads as a box. */
 .text-halo {
   position: relative;
   isolation: isolate;
@@ -27,8 +27,6 @@ html:has(.v2) body {
   z-index: -1;
   pointer-events: none;
   background: color-mix(in srgb, var(--color-bg) 55%, transparent);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
   --feather-x: linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 20px), transparent);
   --feather-y: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 14px), transparent);
   -webkit-mask-image: var(--feather-x), var(--feather-y);

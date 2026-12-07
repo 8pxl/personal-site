@@ -16,7 +16,7 @@ export default function Home() {
             builds reliably unreliable robots, writes (wrote) code, climbs esoteric rocks, eats scrumptious food,
             takes photos
           </p>
-          <p className="text-fg/60">
+          <p>
             currently studying cs at{" "}
             <PreviewLink
               href="https://www.gatech.edu"
