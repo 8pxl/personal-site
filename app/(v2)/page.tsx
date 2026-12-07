@@ -54,7 +54,7 @@ export default function Home() {
           </p>
         </div>
       </header>
-      <section className="mt-24 grid gap-4 pb-32 sm:grid-cols-2">
+      <section className="mt-24 flex flex-col gap-6 pb-32">
         {VIDEOS.map((v) => (
           <VideoTile key={v.src} src={v.src} label={v.label} />
         ))}
