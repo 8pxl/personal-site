@@ -325,9 +325,22 @@ export default function ParticleFilter() {
     };
     // Click anywhere (but on a link or control) to throw the filter back to
     // a uniform spread and watch it re-converge; the dots glide out.
+    // Where the last press went down, to tell a click from a drag.
+    let downX = 0, downY = 0;
+    const onDown = (e: PointerEvent) => {
+      downX = e.clientX;
+      downY = e.clientY;
+    };
     const onClick = (e: MouseEvent) => {
       if (e.button !== 0 || !scattered) return;
-      if ((e.target as Element | null)?.closest("a, button, input, textarea, select, label, [role='button']")) return;
+      const target = e.target as Element | null;
+      if (target?.closest("a, button, input, textarea, select, label, [role='button']")) return;
+      // Not when selecting or reading text: a drag (selecting), a click
+      // that leaves a selection, or a click on text (often deselecting)
+      // shouldn't throw away the cursor.
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 4) return;
+      if (!(window.getSelection()?.isCollapsed ?? true)) return;
+      if (target?.closest("p, h1, h2, h3, h4, li, figcaption, blockquote")) return;
       mcl.scatter(vw, vh);
       searching = false; // already as spread out as it gets
       settled = false;
@@ -345,6 +358,7 @@ export default function ParticleFilter() {
     resize();
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerdown", onDown, { passive: true });
     window.addEventListener("click", onClick);
     root?.addEventListener("transitionrun", onTransitionRun);
     root?.addEventListener("transitionend", onTransitionEnd);
@@ -363,6 +377,7 @@ export default function ParticleFilter() {
       ro.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("click", onClick);
       root?.removeEventListener("transitionrun", onTransitionRun);
       root?.removeEventListener("transitionend", onTransitionEnd);

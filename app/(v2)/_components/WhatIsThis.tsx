@@ -1,4 +1,4 @@
-// "what is following my mouse?" with a tooltip explaining the particle filter.
+// "where is my cursor?" with a tooltip explaining the particle filter.
 // The page only shows it where the filter runs (a mouse that can hover). The
 // tooltip opens
 // on hover or keyboard focus after 150ms (so passing over doesn't flash it),
@@ -13,7 +13,7 @@ export default function WhatIsThis() {
         aria-describedby="what-is-this"
         className="cursor-help underline decoration-fg/40 decoration-dotted underline-offset-4 outline-none focus-visible:decoration-fg"
       >
-        what is following my mouse?
+        where is my cursor?
       </button>
       <span
         id="what-is-this"
