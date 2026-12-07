@@ -23,9 +23,9 @@ export default function WhatIsThis() {
       >
         <span className="block px-2 pt-2 text-[15px] font-medium">mysterious cursor trail</span>
         <span className="block px-2 pt-1.5 pb-2 text-sm leading-relaxed text-fg/60">
-          your cursor&apos;s position being estimated with monte carlo localization. each particle represents a guess
-          at the possible location of the mouse, watch the guesses converge as you move the mouse around! click to
-          re-scatter particles
+          your real cursor is hidden: the dot is your cursor&apos;s position being estimated with monte carlo
+          localization. each particle represents a guess at the possible location of the mouse, watch the guesses
+          converge as you move the mouse around! click empty space to re-scatter particles
         </span>
       </span>
     </span>
