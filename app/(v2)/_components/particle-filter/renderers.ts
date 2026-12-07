@@ -513,4 +513,33 @@ const gridTrails: Renderer = {
   },
 };
 
-export const RENDERERS: Renderer[] = [trails, gridTrails, halftone, ink, echo, fade, halo, even, contour, tight, halftoneFade];
+// 12. Fade + size: Fade's dots, each sized like a halftone dot by how many
+//     particles share its grid cell: big in the dense middle, tiny stragglers.
+const fadeSizedLayer = new TrailLayer(0.12);
+const fadeSizedCap = new DensityCap(6);
+const fadeSizedField = new DensityField(HALFTONE_CELL, 0, 0.03);
+const fadeSized: Renderer = {
+  name: "Fade + size",
+  lingerMs: 1500,
+  draw(ctx, s) {
+    const layer = fadeSizedLayer.begin(ctx, s);
+    fadeSizedField.update(s);
+    const { cols, rows, shown, cell } = fadeSizedField;
+    const maxR = cell * 0.42;
+    const mask = fadeSizedCap.update(s);
+    const sprite = dotSprite(s.fg, maxR);
+    layer.globalAlpha = 0.35 * confidenceFade(s);
+    for (let i = 0; i < s.n; i++) {
+      if (!mask[i]) continue;
+      const cx = Math.min(cols - 1, Math.max(0, (s.x[i] / cell) | 0));
+      const cy = Math.min(rows - 1, Math.max(0, (s.y[i] / cell) | 0));
+      const r = maxR * Math.sqrt(Math.min(1, shown[cy * cols + cx] / HALFTONE_FULL));
+      if (r < 0.35) continue;
+      layer.drawImage(sprite, s.x[i] - r, s.y[i] - r, r * 2, r * 2);
+    }
+    fadeSizedLayer.end(ctx, s);
+    estimateDot(ctx, s, 3);
+  },
+};
+
+export const RENDERERS: Renderer[] = [trails, gridTrails, halftone, ink, echo, fade, fadeSized, halo, even, contour, tight, halftoneFade];
