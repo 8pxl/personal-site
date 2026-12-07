@@ -18,8 +18,12 @@ const peralta = Peralta({ weight: "400", subsets: ["latin"] });
 const reveal = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
 export default function Home() {
+  // overflow-x-clip: hidden hover cards still take up room (320px out to the
+  // right of their links); on a phone that made the page wider than the
+  // screen, so it sat on the left with blank space to zoom out into. clip,
+  // not hidden: no scroll container, so nothing else changes.
   return (
-    <div className="relative min-h-screen px-6 sm:px-[15vw] lg:px-[27vw]">
+    <div className="relative min-h-screen overflow-x-clip px-6 sm:px-[15vw] lg:px-[27vw]">
       {/* Theme toggle in the page's top-right corner, away from the socials. */}
       <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
         <ThemeToggle />
