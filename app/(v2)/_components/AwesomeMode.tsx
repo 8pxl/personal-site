@@ -5,16 +5,18 @@ import { KNOBS, mclSettings } from "./particle-filter/settings";
 
 const useMcl = () => useSyncExternalStore(mclSettings.subscribe, mclSettings.get, mclSettings.get);
 
+// A toggle and its label. `inline`: toggle first, sitting in a line of text;
+// otherwise a full-width row, label left, toggle right.
 function Switch({
   on,
   onChange,
   children,
-  className = "",
+  inline = false,
 }: {
   on: boolean;
   onChange: (on: boolean) => void;
   children: React.ReactNode;
-  className?: string;
+  inline?: boolean;
 }) {
   return (
     <button
@@ -22,7 +24,9 @@ function Switch({
       role="switch"
       aria-checked={on}
       onClick={() => onChange(!on)}
-      className={`group/switch flex w-full items-center justify-between gap-2 outline-none ${className}`}
+      className={`group/switch items-center gap-2 outline-none ${
+        inline ? "inline-flex flex-row-reverse align-middle" : "flex w-full justify-between"
+      }`}
     >
       {children}
       <span
@@ -40,20 +44,19 @@ function Switch({
   );
 }
 
-// "awesome mode", at the foot of the "where is my cursor?" tooltip: a switch
-// that unfolds knobs on the particle filter (settings.ts) right there in the
-// tooltip: how many rays, how far they reach, particle count, how noisy the
-// sensors and odometry really are, and how much the filter trusts each
-// reading. Plus a debug view (debug.ts) and live numbers (written in by
-// ParticleFilter).
-// While it's on, the tooltip stays open (data-awesome="on", v2.css) so the
-// sliders don't vanish when the pointer leaves; turning it off (or Escape)
-// lets it close and puts the filter back to normal. The knobs keep their
-// values for next time.
-// Over it, the real cursor shows instead of the estimate's dot (v2.css,
+// "awesome mode": a switch on the line beside "where is my cursor?"
+// (AwesomeSwitch) and knobs on the particle filter (settings.ts) inside that
+// tooltip (AwesomeKnobs): how many rays, how far they reach, particle count,
+// how noisy the sensors and odometry really are, and how much the filter
+// trusts each reading. Plus a debug view (debug.ts) and live numbers
+// (written in by ParticleFilter).
+// While it's on, the tooltip stays open with the knobs unfolded at its foot
+// (data-awesome="on", v2.css); turning it off (or Escape) lets it close and
+// puts the filter back to normal. The knobs keep their values for next time.
+// Over the knobs the real cursor shows instead of the estimate's dot (v2.css,
 // ParticleFilter): sliders want a pointer that's where it says it is.
-export default function AwesomeMode() {
-  const { on, values } = useMcl();
+export function AwesomeSwitch() {
+  const { on } = useMcl();
 
   useEffect(() => {
     if (!on) return;
@@ -63,20 +66,29 @@ export default function AwesomeMode() {
   }, [on]);
 
   return (
-    <span data-mcl-panel="" data-awesome={on ? "on" : "off"} className="block text-sm">
-      <Switch on={on} onChange={mclSettings.setOn}>
-        <span className="font-medium">awesome mode</span>
-      </Switch>
+    <Switch on={on} onChange={mclSettings.setOn} inline>
+      awesome mode
+    </Switch>
+  );
+}
 
-      {/* Unfolds by animating the row's height from 0fr to 1fr. */}
-      <span
-        inert={!on}
-        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-          on ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-        }`}
-      >
-        <span className="block min-h-0 overflow-hidden">
-          <span className="flex flex-col gap-3 pt-4">
+export function AwesomeKnobs() {
+  const { on, values } = useMcl();
+
+  return (
+    <span
+      data-mcl-panel=""
+      data-awesome={on ? "on" : "off"}
+      inert={!on}
+      // Unfolds by animating the row's height from 0fr to 1fr.
+      className={`grid text-sm transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+        on ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+      }`}
+    >
+      <span className="block min-h-0 overflow-hidden">
+        <span className="mx-2 mb-1.5 block border-t border-fg/10 pt-3">
+          <span className="block text-[15px] font-medium">awesome mode</span>
+          <span className="flex flex-col gap-3 pt-3">
             {KNOBS.map((k) => {
               const v = values[k.key];
               return (
