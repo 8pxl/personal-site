@@ -37,7 +37,7 @@ export default function Home() {
               icon="/links/gatech-icon.png"
               iconScale={0.92}
               preview="/links/gatech-preview.jpg"
-              previewSize={[640, 377]}
+              previewSize={[640, 376]}
               name="Georgia Tech"
               domain="gatech.edu"
               description="the best university, obviously"
