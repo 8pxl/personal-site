@@ -2,8 +2,9 @@
 // see where it is. All it gets is:
 //   - odometry: the frame-to-frame mouse delta, corrupted with noise and a
 //     slowly drifting bias (dead reckoning), and
-//   - a few time-of-flight range readings (BEAM_ANGLES), cast from the true
-//     cursor in fixed directions, that stop at text or the edge of the screen.
+//   - a few time-of-flight range readings (`beams`), cast from the true
+//     cursor in fixed directions, that stop at text or the edge of the screen
+//     (or read "no return" past `maxRange`).
 //
 // Measurement model: the beam model (Thrun, Probabilistic Robotics 6.3). Each
 // particle raycasts every beam against the obstacles and is scored on how far
@@ -13,18 +14,24 @@
 // locks onto walls and text edges when there are this few beams.
 // No allocation per frame.
 
-// Beam directions in radians (0 = right, PI / 2 = down). Three, 120 degrees
-// apart: on this page it locks on everywhere (two beams settle confidently on
-// mirror-image spots) but more hesitantly than four, so the search shows.
-const BEAM_ANGLES = [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3];
-export const BEAMS = BEAM_ANGLES.length;
-export const MAX_RANGE = 1400; // px; longer readings count as "no return"
-
+// Beam directions: `beams.n` of them, evenly spread starting at 0 (right).
+// Three by default, 120 degrees apart: on this page it locks on everywhere
+// (two beams settle confidently on mirror-image spots) but more hesitantly
+// than four, so the search shows. Awesome mode changes the count (setBeams).
+export const MAX_BEAMS = 16;
 // Snapped so cos(PI / 2) is exactly 0, not 6e-17: axis-aligned beams then
 // take the fast path in World.raycast.
 const snap = (v: number) => (Math.abs(v) < 1e-9 ? 0 : Math.abs(Math.abs(v) - 1) < 1e-9 ? Math.sign(v) : v);
-export const BEAM_COS = new Float32Array(BEAM_ANGLES.map((a) => snap(Math.cos(a))));
-export const BEAM_SIN = new Float32Array(BEAM_ANGLES.map((a) => snap(Math.sin(a))));
+export const beams = { n: 0, cos: new Float32Array(MAX_BEAMS), sin: new Float32Array(MAX_BEAMS) };
+export function setBeams(n: number) {
+  beams.n = Math.max(0, Math.min(MAX_BEAMS, Math.round(n)));
+  for (let b = 0; b < beams.n; b++) {
+    const a = (2 * Math.PI * b) / beams.n;
+    beams.cos[b] = snap(Math.cos(a));
+    beams.sin[b] = snap(Math.sin(a));
+  }
+}
+setBeams(3);
 
 // ---- random numbers ----------------------------------------------------------
 // xorshift32 plus a precomputed table of standard normals: a few ns per draw.
@@ -157,10 +164,9 @@ const logLikelihood = (reading: number, expected: number) => {
 const ERR_SIGMA = 15; // px/s: spread of the error velocity (sets how tight the cloud rests: ~12-15px rms)
 const ERR_TAU = 0.8; // s: how long an error velocity persists
 // Readings arrive every frame and aren't independent (sensor bias drifts
-// slowly), so each frame's log-likelihood is tempered. Sets the pace: at 0.03
-// the cloud locks on in ~1.5s and rests ~30px wide (rms); lower is slower and
-// wider.
-const TEMPER = 0.03;
+// slowly), so each frame's log-likelihood is tempered (Mcl.temper). Sets the
+// pace: at 0.03 the cloud locks on in ~1.5s and rests ~30px wide (rms); lower
+// is slower and wider.
 // Resampled every step, not only when the effective sample size drops below
 // N/2: every dot is drawn alike, so particles drifting off while their weight
 // fades would visibly widen the cloud until a delayed resample snapped it
@@ -196,6 +202,11 @@ export class Mcl {
 
   // Particles in use; at most `capacity` (see setCount).
   n: number;
+  // Likelihood tempering (see above) and the beams' reach: a reading at
+  // maxRange means "no return", and a particle expecting a wall beyond it
+  // expects that too.
+  temper = 0.03;
+  maxRange = Infinity;
 
   constructor(readonly capacity: number) {
     const n = (this.n = capacity);
@@ -273,13 +284,12 @@ export class Mcl {
     }
   }
 
-  // Measurement update, then resample. `ranges[b]` is beam b's reading, valid
-  // where `valid[b]` is 1.
-  correct(world: World, ranges: Float32Array, valid: Uint8Array) {
-    const { x, y, w, lw, n } = this;
-    let beams = 0;
-    for (let b = 0; b < BEAMS; b++) beams += valid[b];
-    if (beams === 0) {
+  // Measurement update, then resample. `ranges[b]` is beam b's reading,
+  // already capped at maxRange.
+  correct(world: World, ranges: Float32Array) {
+    const { x, y, w, lw, n, maxRange } = this;
+    const { n: count, cos, sin } = beams;
+    if (count === 0) {
       // No readings (blind): nothing to weigh or resample, but the cloud
       // moved, so the estimate still has to follow it.
       this.estimate();
@@ -290,17 +300,16 @@ export class Mcl {
     for (let i = 0; i < n; i++) {
       let l = 0;
       const px = x[i], py = y[i];
-      for (let b = 0; b < BEAMS; b++) {
-        if (!valid[b]) continue;
-        l += logLikelihood(ranges[b], world.raycast(px, py, BEAM_COS[b], BEAM_SIN[b]));
+      for (let b = 0; b < count; b++) {
+        l += logLikelihood(ranges[b], Math.min(maxRange, world.raycast(px, py, cos[b], sin[b])));
       }
       lw[i] = l;
       if (l > maxL) maxL = l;
     }
-    this.bestFit = Math.exp(maxL / beams);
+    this.bestFit = Math.exp(maxL / count);
 
     let sum = 0;
-    for (let i = 0; i < n; i++) sum += w[i] *= Math.exp((lw[i] - maxL) * TEMPER);
+    for (let i = 0; i < n; i++) sum += w[i] *= Math.exp((lw[i] - maxL) * this.temper);
     for (let i = 0; i < n; i++) w[i] /= sum;
 
     this.estimate();

@@ -9,6 +9,7 @@ import PhotoStack from "./_components/PhotoStack";
 import PhotoCarousel from "./_components/photos/PhotoCarousel";
 import WhatIsThis from "./_components/WhatIsThis";
 import HoverNote from "./_components/HoverNote";
+import AwesomeMode from "./_components/AwesomeMode";
 
 
 // Display face for the name. Self-hosted by next/font at build time.
@@ -132,6 +133,10 @@ export default function Home() {
           {/* Only where the filter runs: a mouse that can hover. */}
           <p data-reveal style={reveal(4)} className="hidden [@media(hover:hover)_and_(pointer:fine)]:block">
             <WhatIsThis />
+            <span aria-hidden className="mx-3 text-fg/25">
+              ·
+            </span>
+            <AwesomeMode />
           </p>
         </div>
       </header>

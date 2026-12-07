@@ -3,10 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { ScrollSmoother } from "gsap/ScrollSmoother";
-import { BEAMS, BEAM_COS, BEAM_SIN, MAX_RANGE, Mcl, World, gauss, type Rect } from "./mcl";
+import { MAX_BEAMS, beams, setBeams, Mcl, World, gauss, type Rect } from "./mcl";
 import { drawCloud, LINGER_MS } from "./draw";
+import { DEFAULTS, RANGE_MAX, mclSettings } from "./settings";
 
 const PARTICLES = 1500;
+// Most particles awesome mode can ask for.
+const CAPACITY = 3000;
 // Adaptive quality: if the filter's per-frame work (step + draw) runs long
 // on a slow device, use fewer particles; step back up when there's room.
 // Fast machines stay at the top tier.
@@ -107,10 +110,12 @@ export default function ParticleFilter() {
 
     let fg = getComputedStyle(canvas).getPropertyValue("--color-fg").trim() || "#1B1917";
     let bg = getComputedStyle(canvas).getPropertyValue("--color-bg").trim() || "#FFF8F1";
+    let accent = getComputedStyle(canvas).getPropertyValue("--color-accent").trim() || "#1F4DFF";
     // Themes (prototype) can change the text colour; follow it.
     const onTheme = () => {
       fg = getComputedStyle(canvas).getPropertyValue("--color-fg").trim() || fg;
       bg = getComputedStyle(canvas).getPropertyValue("--color-bg").trim() || bg;
+      accent = getComputedStyle(canvas).getPropertyValue("--color-accent").trim() || accent;
       settled = false;
     };
     window.addEventListener("v2-theme", onTheme);
@@ -146,14 +151,17 @@ export default function ParticleFilter() {
       }
       return covers;
     };
-    const mcl = new Mcl(PARTICLES);
-    const ranges = new Float32Array(BEAMS);
-    const valid = new Uint8Array(BEAMS);
-    const rangeBias = new Float32Array(BEAMS);
+    const mcl = new Mcl(CAPACITY);
+    mcl.setCount(PARTICLES);
+    const ranges = new Float32Array(MAX_BEAMS);
+    const rangeBias = new Float32Array(MAX_BEAMS);
+    let readCount = 0; // beams in the last set of readings (for the debug view)
     let odoBiasX = 0, odoBiasY = 0;
     // Where each particle is drawn; glides toward the particle's state.
-    const drawX = new Float32Array(PARTICLES);
-    const drawY = new Float32Array(PARTICLES);
+    const drawX = new Float32Array(CAPACITY);
+    const drawY = new Float32Array(CAPACITY);
+    // Awesome mode's knobs (settings.ts), as last applied.
+    let cfg = mclSettings.effective();
 
     let vw = 0, vh = 0;
     let mouseX = 0, mouseY = 0, lastX = 0, lastY = 0;
@@ -207,8 +215,68 @@ export default function ParticleFilter() {
     let overClickable = false;
     let hoverT = 0;
 
+    // Debug view (awesome mode): what the filter works with, drawn over the
+    // whole canvas, so the whole canvas is cleared the frame after.
+    //   - the map: every box the beams can hit, outlined;
+    //   - the readings: the beams from the real cursor (accent), with a dot
+    //     where each one hit (none for "no return");
+    //   - what the estimate would read if it were right: the same beams cast
+    //     from the dot, dashed. Where the two disagree is what pulls the
+    //     cloud;
+    //   - the real cursor: an accent ring.
+    let debugDrawn = false;
+    const drawDebug = () => {
+      const n = Math.min(readCount, beams.n);
+      const { cos, sin } = beams;
+      ctx.save();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = fg;
+      ctx.globalAlpha = 0.16;
+      ctx.beginPath();
+      for (const r of world.rects) ctx.rect(r.left + 0.5, r.top + 0.5, r.right - r.left - 1, r.bottom - r.top - 1);
+      ctx.stroke();
+
+      ctx.setLineDash([3, 4]);
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      for (let b = 0; b < beams.n; b++) {
+        const t = Math.min(mcl.maxRange, world.raycast(arrowX, arrowY, cos[b], sin[b]));
+        ctx.moveTo(arrowX, arrowY);
+        ctx.lineTo(arrowX + cos[b] * t, arrowY + sin[b] * t);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = ctx.fillStyle = accent;
+      ctx.globalAlpha = 0.85;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let b = 0; b < n; b++) {
+        ctx.moveTo(mouseX, mouseY);
+        ctx.lineTo(mouseX + cos[b] * ranges[b], mouseY + sin[b] * ranges[b]);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      for (let b = 0; b < n; b++) {
+        if (ranges[b] >= mcl.maxRange) continue;
+        const hx = mouseX + cos[b] * ranges[b], hy = mouseY + sin[b] * ranges[b];
+        ctx.moveTo(hx + 2.5, hy);
+        ctx.arc(hx, hy, 2.5, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(mouseX, mouseY, 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      debugDrawn = true;
+    };
+
     const draw = (dt: number) => {
-      ctx.clearRect(arrowBox.x, arrowBox.y, arrowBox.w, arrowBox.h);
+      if (debugDrawn) {
+        ctx.clearRect(0, 0, vw, vh);
+        debugDrawn = false;
+      } else ctx.clearRect(arrowBox.x, arrowBox.y, arrowBox.w, arrowBox.h);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
       drawCloud(ctx, { vw, vh, dt, n: mcl.n, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects, covers: visibleCovers() });
@@ -221,6 +289,7 @@ export default function ParticleFilter() {
       const k = reduceMotion || Number.isNaN(arrowX) ? 1 : 1 - Math.exp(-dt / ARROW_TAU);
       arrowX = Number.isNaN(arrowX) ? mcl.mean.x : arrowX + (mcl.mean.x - arrowX) * k;
       arrowY = Number.isNaN(arrowY) ? mcl.mean.y : arrowY + (mcl.mean.y - arrowY) * k;
+      if (cfg.debug) drawDebug();
       // Solid, at full strength: the cloud's drawing leaves the context's
       // alpha at whatever the rings faded to, so reset it first.
       ctx.globalAlpha = 1;
@@ -307,52 +376,90 @@ export default function ParticleFilter() {
         if (searching) mcl.diffuse(SEARCH_RATE * Math.sqrt(dt), vw, vh);
         lastX = mouseX;
         lastY = mouseY;
-        odoBiasX = ou(odoBiasX, ODO_BIAS, ODO_BIAS_TAU, dt);
-        odoBiasY = ou(odoBiasY, ODO_BIAS, ODO_BIAS_TAU, dt);
+        // Awesome mode scales the noise the filter isn't told about.
+        const drift = cfg.drift, sensor = cfg.sensorNoise;
+        odoBiasX = ou(odoBiasX, ODO_BIAS * drift, ODO_BIAS_TAU, dt);
+        odoBiasY = ou(odoBiasY, ODO_BIAS * drift, ODO_BIAS_TAU, dt);
         mcl.predict(
-          dx * (1 + gauss() * ODO_SCALE_NOISE) + gauss() * ODO_NOISE + odoBiasX * dt,
-          dy * (1 + gauss() * ODO_SCALE_NOISE) + gauss() * ODO_NOISE + odoBiasY * dt,
+          dx * (1 + gauss() * ODO_SCALE_NOISE * drift) + gauss() * ODO_NOISE * drift + odoBiasX * dt,
+          dy * (1 + gauss() * ODO_SCALE_NOISE * drift) + gauss() * ODO_NOISE * drift + odoBiasY * dt,
           dt,
           vw,
           vh
         );
 
-        // TOF readings from the true cursor: noise plus each beam's bias.
-        for (let b = 0; b < BEAMS; b++) {
-          rangeBias[b] = ou(rangeBias[b], RANGE_BIAS, RANGE_BIAS_TAU, dt);
-          const t = world.raycast(mouseX, mouseY, BEAM_COS[b], BEAM_SIN[b]);
-          valid[b] = t < MAX_RANGE ? 1 : 0;
-          ranges[b] = Math.max(0, t + rangeBias[b] + gauss() * (RANGE_NOISE + RANGE_NOISE_PER_PX * t));
+        // TOF readings from the true cursor: noise plus each beam's bias,
+        // capped at the sensor's range (a reading at the cap is "no return").
+        const reach = mcl.maxRange;
+        for (let b = 0; b < beams.n; b++) {
+          rangeBias[b] = ou(rangeBias[b], RANGE_BIAS * sensor, RANGE_BIAS_TAU, dt);
+          const t = world.raycast(mouseX, mouseY, beams.cos[b], beams.sin[b]);
+          ranges[b] =
+            t >= reach
+              ? reach
+              : Math.min(reach, Math.max(0, t + rangeBias[b] + gauss() * (RANGE_NOISE + RANGE_NOISE_PER_PX * t) * sensor));
         }
-        mcl.correct(world, ranges, valid);
+        readCount = beams.n;
+        mcl.correct(world, ranges);
         if (searching && mcl.bestFit > FOUND_FIT) searching = false;
       }
 
       settled = glide(dt);
       draw(dt);
       if (step) adapt(performance.now() - workStart);
+      readout(now);
     };
 
-    // Average work per stepped frame; steps the particle count between tiers.
+    const setParticles = (count: number) => {
+      const before = mcl.n;
+      mcl.setCount(count);
+      // New particles appear where their copies are drawn.
+      for (let i = before; i < mcl.n; i++) {
+        drawX[i] = mcl.x[i];
+        drawY[i] = mcl.y[i];
+      }
+    };
+
+    // Average work per stepped frame; steps the particle count between tiers
+    // (not while awesome mode has set a count).
     let workAvg = 0, slowFor = 0, fastFor = 0, tier = 0;
     const adapt = (ms: number) => {
       workAvg += (ms - workAvg) * 0.1;
+      if (cfg.particles !== DEFAULTS.particles) return;
       slowFor = workAvg > SLOW_MS ? slowFor + 1 : 0;
       fastFor = workAvg < FAST_MS ? fastFor + 1 : 0;
       let next = tier;
       if (slowFor >= SLOW_FRAMES && tier < TIERS.length - 1) next = tier + 1;
       else if (fastFor >= FAST_FRAMES && tier > 0) next = tier - 1;
       if (next === tier) return;
-      const before = mcl.n;
       tier = next;
-      mcl.setCount(TIERS[tier]);
-      // New particles appear where their copies are drawn.
-      for (let i = before; i < mcl.n; i++) {
-        drawX[i] = mcl.x[i];
-        drawY[i] = mcl.y[i];
-      }
+      setParticles(TIERS[tier]);
       slowFor = fastFor = 0;
       workAvg = (SLOW_MS + FAST_MS) / 2;
+    };
+
+    // Awesome mode's live numbers, written straight into the panel's
+    // readout (if it's open) a few times a second, not through React.
+    let readoutAt = 0;
+    const readout = (now: number) => {
+      if (!mclSettings.get().on || now - readoutAt < 150) return;
+      readoutAt = now;
+      const el = document.getElementById("mcl-readout");
+      if (!el) return;
+      const error = present ? `${Math.round(Math.hypot(mcl.mean.x - mouseX, mcl.mean.y - mouseY))}px` : "–";
+      const spread = Math.round(Math.sqrt(mcl.cov.xx + mcl.cov.yy));
+      el.textContent = `error ${error} · spread ${spread}px · ${mcl.n} particles · ${workAvg.toFixed(1)}ms`;
+    };
+
+    // Applies awesome mode's knobs (and puts them back when it's turned off),
+    // redrawing even if the cursor is still.
+    const applySettings = () => {
+      cfg = mclSettings.effective();
+      setBeams(cfg.rays);
+      mcl.maxRange = cfg.range >= RANGE_MAX ? Infinity : cfg.range;
+      mcl.temper = cfg.trust;
+      setParticles(cfg.particles !== DEFAULTS.particles ? cfg.particles : TIERS[tier]);
+      settled = false;
     };
 
     const onMove = (e: PointerEvent) => {
@@ -386,7 +493,7 @@ export default function ParticleFilter() {
     const onClick = (e: MouseEvent) => {
       if (e.button !== 0 || !scattered) return;
       const target = e.target as Element | null;
-      if (target?.closest("a, button, input, textarea, select, label, [role='button']")) return;
+      if (target?.closest("a, button, input, textarea, select, label, [role='button'], [data-mcl-panel]")) return;
       // Not when selecting or reading text: a drag (selecting), a click
       // that leaves a selection, or a click on text (often deselecting)
       // shouldn't throw away the cursor.
@@ -411,6 +518,8 @@ export default function ParticleFilter() {
       wasAway = true;
     };
 
+    applySettings();
+    const unsubscribe = mclSettings.subscribe(applySettings);
     resize();
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onMove, { passive: true });
@@ -429,6 +538,7 @@ export default function ParticleFilter() {
 
     return () => {
       gsap.ticker.remove(tick);
+      unsubscribe();
       window.removeEventListener("v2-theme", onTheme);
       ro.disconnect();
       window.removeEventListener("resize", resize);
