@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Peralta } from "next/font/google";
 import PreviewLink from "./_components/PreviewLink";
 import Work from "./_components/work/Work";
@@ -39,14 +38,14 @@ export default function Home() {
             takes pretty{" "}
             {/* Opens the photo grid over the page (the intercepted /photos
                 route), like clicking the carousel: no page wipe. */}
-            <Link
+            <HoverNote
+              id="photos-note"
               href="/photos"
-              scroll={false}
-              data-transition-ignore
-              className="underline decoration-fg/30 underline-offset-4 transition-colors hover:decoration-fg"
+              note="check them out!"
+              image={{ src: "/photos/DSC00831.jpg", width: 2048, height: 1365 }}
             >
               photos
-            </Link>
+            </HoverNote>
             , etc etc.
           </p>
           <p data-reveal style={reveal(2)}>

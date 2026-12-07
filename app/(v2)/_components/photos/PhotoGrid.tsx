@@ -538,7 +538,7 @@ export default function PhotoGrid({
               ref={(el) => {
                 boxes.current[i] = el;
               }}
-              className="relative h-full w-full overflow-hidden rounded-xl bg-fg/5"
+              className="v2-photo relative h-full w-full overflow-hidden rounded-xl bg-fg/5"
             >
               <Image
                 src={p.src}

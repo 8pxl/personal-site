@@ -4,29 +4,45 @@
 // closes without the delay; fade only with reduced motion), sized for a line.
 // It's a data-cloud-cover, so the particle cloud is erased over it while open.
 // With `image`, it's a card like PreviewLink's: the photo inset, the note as
-// its caption underneath.
+// its caption underneath. With `href`, the word is a link (opened in-app,
+// without the page wipe: used for /photos, which opens over the page).
 import Image from "next/image";
+import Link from "next/link";
 
 export default function HoverNote({
   id,
   note,
   image,
+  href,
   children,
 }: {
   id: string;
   note: React.ReactNode;
   image?: { src: string; width: number; height: number };
+  href?: string;
   children: React.ReactNode;
 }) {
   return (
     <span className="group relative inline-block">
-      <button
-        type="button"
-        aria-describedby={id}
-        className="cursor-help underline decoration-fg/40 decoration-dotted underline-offset-4 outline-none focus-visible:decoration-fg"
-      >
-        {children}
-      </button>
+      {href ? (
+        <Link
+          href={href}
+          scroll={false}
+          data-transition-ignore
+          aria-describedby={id}
+          className="underline decoration-fg/30 underline-offset-4 outline-none transition-colors hover:decoration-fg focus-visible:decoration-fg"
+        >
+          {children}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          aria-describedby={id}
+          className="cursor-help underline decoration-fg/40 decoration-dotted underline-offset-4 outline-none focus-visible:decoration-fg"
+        >
+          {children}
+        </button>
+      )}
       <span
         id={id}
         role="tooltip"
