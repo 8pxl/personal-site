@@ -30,6 +30,9 @@ export default function WhatIsThis() {
             distribution), watch the guesses converge as you move the mouse around.
           </span>
           <span className="mt-2 block">click to re-scatter the particles</span>
+          <span className="mt-2 block text-xs text-fg/45">
+            if the estimate drifts away from where your cursor actually is, re-scattering helps it re-localize.
+          </span>
         </span>
       </span>
     </span>
