@@ -136,15 +136,30 @@ class PoissonThin {
   }
 }
 
-// An offscreen layer that fades toward transparent each frame, so whatever is
+// An offscreen layer that fades toward transparent over time, so whatever is
 // drawn into it leaves a trail. It remembers where it drew over the last
 // ~TRAIL_WINDOW time constants (after which a trail has faded to nothing) and
 // only fades and composites inside that area.
-const TRAIL_WINDOW = 8; // time constants; e^-8 rounds to 0 in 8-bit alpha
+// Two things keep faded trails from leaving ghosts (8-bit alpha: a fade of k
+// per step can't lower a pixel below ~0.5/k of 255, so faint pixels get
+// stuck; barely visible on the light page, plain to see on the dark one):
+// - The fade is applied in steps of at least MIN_STEP (the elapsed time is
+//   saved up between steps; the overall rate is unchanged), which lowers the
+//   level pixels can get stuck at to under 1%.
+// - Dots go into one of two buffers, switching every GENERATION; a buffer is
+//   cleared outright before it takes dots again, so whatever got stuck in it
+//   is gone within two generations, and can't reappear when the region grows
+//   back over an old spot.
+const TRAIL_WINDOW = 8; // time constants
+const MIN_STEP = 0.2; // smallest fade applied at once
+const GENERATION = 1; // s per buffer
 
 class TrailLayer {
-  private canvas: HTMLCanvasElement | null = null;
-  ctx: CanvasRenderingContext2D | null = null;
+  private canvases: HTMLCanvasElement[] = [];
+  private ctxs: CanvasRenderingContext2D[] = [];
+  private current = 0;
+  private switchedAt = 0;
+  private pending = 0; // s of fade saved up
   private lastDraw = 0;
   private history: (Box & { t: number })[] = [];
   readonly region = emptyBox();
@@ -164,34 +179,55 @@ class TrailLayer {
     return !isEmpty(this.region);
   }
 
-  // Fades the layer by this frame's dt inside the trail region and returns
-  // its context. Starts fresh after a pause so no stale trails reappear.
+  private clear(i: number, s: Scene) {
+    this.ctxs[i].clearRect(0, 0, s.vw, s.vh);
+  }
+
+  // Fades the buffers by this frame's dt inside the trail region and returns
+  // the context to draw into. Starts fresh after a pause so no stale trails
+  // reappear.
   begin(main: CanvasRenderingContext2D, s: Scene, now: number) {
     const { width, height } = main.canvas;
-    if (!this.canvas || this.canvas.width !== width || this.canvas.height !== height) {
-      this.canvas = document.createElement("canvas");
-      this.canvas.width = width;
-      this.canvas.height = height;
-      this.ctx = this.canvas.getContext("2d")!;
+    if (!this.canvases.length || this.canvases[0].width !== width || this.canvases[0].height !== height) {
+      this.canvases = [0, 1].map(() => {
+        const c = document.createElement("canvas");
+        c.width = width;
+        c.height = height;
+        return c;
+      });
+      this.ctxs = this.canvases.map((c) => c.getContext("2d")!);
       this.history = [];
+      this.switchedAt = now;
     }
-    const ctx = this.ctx!;
-    ctx.setTransform(main.getTransform());
+    for (const ctx of this.ctxs) ctx.setTransform(main.getTransform());
     if (now - this.lastDraw > 500) {
-      ctx.clearRect(0, 0, s.vw, s.vh);
+      this.clear(0, s);
+      this.clear(1, s);
       this.history = [];
+      this.pending = 0;
+      this.switchedAt = now;
     }
     this.lastDraw = now;
-    this.updateRegion(now);
-    if (!isEmpty(this.region)) {
-      const r = this.region;
-      ctx.globalCompositeOperation = "destination-out";
-      ctx.globalAlpha = ease(s.dt, this.tau);
-      ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
-      ctx.globalCompositeOperation = "source-over";
+    if (now - this.switchedAt > GENERATION * 1000) {
+      this.current = 1 - this.current;
+      this.clear(this.current, s);
+      this.switchedAt = now;
     }
-    ctx.globalAlpha = 1;
-    return ctx;
+    this.updateRegion(now);
+    this.pending += s.dt;
+    const k = ease(this.pending, this.tau);
+    if (k >= MIN_STEP && !isEmpty(this.region)) {
+      const r = this.region;
+      for (const ctx of this.ctxs) {
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.globalAlpha = k;
+        ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+      }
+      this.pending = 0;
+    }
+    return this.ctxs[this.current];
   }
 
   // Records the area drawn this frame.
@@ -201,21 +237,22 @@ class TrailLayer {
     unionInto(this.region, box);
   }
 
-  // Copies the trail region onto the main canvas.
+  // Copies the trail region of both buffers onto the main canvas.
   composite(main: CanvasRenderingContext2D, dpr: number) {
     const r = this.region;
-    if (!this.canvas || isEmpty(r)) return;
+    if (!this.canvases.length || isEmpty(r)) return;
     main.globalAlpha = 1;
-    main.drawImage(
-      this.canvas,
-      r.x0 * dpr, r.y0 * dpr, (r.x1 - r.x0) * dpr, (r.y1 - r.y0) * dpr,
-      r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0
-    );
+    for (const c of this.canvases) {
+      main.drawImage(
+        c,
+        r.x0 * dpr, r.y0 * dpr, (r.x1 - r.x0) * dpr, (r.y1 - r.y0) * dpr,
+        r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0
+      );
+    }
   }
 }
 
-// Dots: hidden once the cloud is under ~60px rms (locked on reads ~30-50px),
-// fully visible from ~200px (searching).
+const dotsLayer = new TrailLayer(0.12);
 let fadeShown = 1;
 const FADE_HIDDEN_BELOW = 60;
 const FADE_FULL_ABOVE = 200;
@@ -225,7 +262,6 @@ function confidenceFade(s: Scene) {
   fadeShown = target > fadeShown ? target : fadeShown + (target - fadeShown) * ease(s.dt, 0.35);
   return fadeShown;
 }
-const dotsLayer = new TrailLayer(0.12);
 const dotsThin = new PoissonThin(DOT_SPACING);
 
 // ---- density field ------------------------------------------------------------------
