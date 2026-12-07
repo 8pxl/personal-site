@@ -28,7 +28,7 @@ export const KNOBS: {
     min: 40,
     max: RANGE_MAX,
     step: 20,
-    def: RANGE_MAX,
+    def: 300,
     format: (v) => (v >= RANGE_MAX ? "∞" : `${v}px`),
   },
   { key: "particles", label: "particles", min: 50, max: 3000, step: 50, def: 1500, format: (v) => `${v}` },
