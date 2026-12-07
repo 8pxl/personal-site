@@ -88,6 +88,15 @@ export default function PhotoGrid({
   const tiles = useRef<(HTMLDivElement | null)[]>([]);
   const boxes = useRef<(HTMLDivElement | null)[]>([]);
   const closing = useRef(false);
+  // The hover lift (v2.css) waits while photos are being animated into
+  // place (opening, putting a lifted-out photo back): the root carries
+  // data-settling until the pointer moves after `hoverAfter` (ms). Without
+  // it, photos flying under a still cursor got scaled mid-flight.
+  const hoverAfter = useRef(0);
+  const settle = (ms: number) => {
+    hoverAfter.current = performance.now() + ms;
+    if (rootRef.current) rootRef.current.dataset.settling = "";
+  };
   // The photo lifted out of the grid (a tile index), if any.
   const [focused, setFocused] = useState<number | null>(null);
   const focusedRef = useRef<number | null>(null);
@@ -170,6 +179,8 @@ export default function PhotoGrid({
 
   // Opening animation.
   useLayoutEffect(() => {
+    // The longest opening tween: the rest fade in up to ~1s after open.
+    settle(reduce ? 150 : 1000);
     const ctx = gsap.context(() => {
       if (reduce) {
         gsap.from(rootRef.current, {
@@ -325,6 +336,7 @@ export default function PhotoGrid({
       const tile = boxes.current[i];
       if (tile) tile.style.visibility = "";
       setFocused(null);
+      settle(0);
     };
     if (reduce) {
       gsap.to(lbRef.current, {
@@ -500,6 +512,10 @@ export default function PhotoGrid({
     };
     const touchTypes = ["touchstart", "touchmove", "touchend"] as const;
     touchTypes.forEach((t) => root.addEventListener(t, allowTouch, { passive: true }));
+    const onHoverMove = () => {
+      if (performance.now() >= hoverAfter.current) delete root.dataset.settling;
+    };
+    root.addEventListener("pointermove", onHoverMove);
     root.addEventListener("pointerdown", onDown);
     root.addEventListener("pointermove", onMove);
     root.addEventListener("pointerup", onUp);
@@ -510,6 +526,7 @@ export default function PhotoGrid({
     return () => {
       cancelAnimationFrame(raf);
       touchTypes.forEach((t) => root.removeEventListener(t, allowTouch));
+      root.removeEventListener("pointermove", onHoverMove);
       root.removeEventListener("pointerdown", onDown);
       root.removeEventListener("pointermove", onMove);
       root.removeEventListener("pointerup", onUp);
