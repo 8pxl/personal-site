@@ -29,9 +29,13 @@ export default function WorkHeader({ id = "work", title = "things" }: { id?: str
         // v1 skipped the blur here: it repaints every frame and those
         // browsers struggle with it.
         const cheap = /^((?!chrome|android).)*safari|firefox/i.test(navigator.userAgent);
-        gsap.from("h2", {
+        // Its own heading as the trigger, not "h2": a selector trigger can
+        // resolve to the page's first h2, so a later heading would run on the
+        // first one's scroll position (and be done before you reach it).
+        const h2 = scope.current!.querySelector("h2");
+        gsap.from(h2, {
           scrollTrigger: {
-            trigger: "h2",
+            trigger: h2,
             start: HEADING_SCROLL.start,
             end: `+=${HEADING_SCROLL.distance}`,
             scrub: true,

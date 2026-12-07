@@ -75,7 +75,7 @@ export default function Home() {
         </div>
       </header>
       <PhotoStack />
-      <section aria-labelledby="work" className="mt-36 pb-56">
+      <section aria-labelledby="work" className="mt-36 pb-40">
         <WorkHeader />
         {/* Videos stay out of the load reveal (fading a layer with a
             decoding video stutters). */}
