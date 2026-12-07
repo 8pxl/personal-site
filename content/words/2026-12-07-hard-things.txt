@@ -1,0 +1,3 @@
+kind: belief
+
+there are not very many hard things in life. everything that can be decompose into a list of concrete subproblems is not "hard". becoming a neurosurgeon is intellectually demanding yes, but it's not hard, as the path is known. becoming a professional athlete is hard. becoming a successful founder is hard.
