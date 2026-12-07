@@ -11,15 +11,21 @@ import { HEADING_SCROLL } from "./WorkHeader";
 // Gap between tiles.
 const GAP = "0.5rem";
 
+// The first FEATURED things are big (2x2); any after them are smaller tiles
+// in rows of three (two on phones), the "tiers" layout.
+const FEATURED = 4;
+
 // Scroll (px) between one clip starting to rise and the next. Tighter on
 // narrow screens, where the whole grid is on screen at once and the last clip
 // would otherwise still be faded near the top of it.
 const STAGGER =
   typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? 40 : 90;
 
-// The work section: every clip on screen at once in a 2-wide grid, then a
-// two-column section underneath with the titles on the left and the active
-// one's description on the right.
+// The work section: the first four clips big in a 2-wide grid, any more as
+// smaller tiles in rows of three beneath (two on phones), then a two-column
+// section underneath with the titles on the left (all of them; a little gap
+// where the small tier starts) and the active one's description on the right.
+// Every tile, big or small, hovers the same way.
 // - Hovering (or focusing) a title or a clip makes it active. The description
 //   swaps immediately, and the other clips dim so the one being described
 //   stands out. The dim fades on the link, not the <video>, so a decoding
@@ -30,7 +36,8 @@ const STAGGER =
 //   visible, so the column is as tall as the longest and nothing below jumps.
 // - Each clip links to its project (or the full video when there's no link).
 // - The clips rise and fade in tied to scroll (scrubbed, so they slide back
-//   out when you scroll up), one after another in reading order, an even
+//   out when you scroll up), one after another in reading order (big tier,
+//   then small), an even
 //   STAGGER apart. They run on the heading's scroll clock and the first is
 //   exactly in step with it, so the gap under the heading never changes.
 //   That runs on a wrapper around each link, so it doesn't fight the link's
@@ -68,6 +75,22 @@ export default function Work() {
     { scope: grid },
   );
 
+  const tile = (w: (typeof WORK)[number], i: number) => (
+    <div key={w.title} data-tile>
+      <a
+        href={w.link?.href ?? w.video}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`${w.title}: open ${w.link?.label ?? "video"}`}
+        onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}
+        onFocus={() => setActive(i)}
+        className={`block rounded-xl outline-none transition-opacity duration-300 ease-out ${active === null || i === active ? "" : "opacity-35"}`}
+      >
+        <VideoTile src={w.video} label={w.title} controls={false} />
+      </a>
+    </div>
+  );
+
   return (
     // Hover only follows a mouse: a finger "leaves" as soon as it lifts,
     // which would clear the selection a tap just made. Taps select through
@@ -78,22 +101,15 @@ export default function Work() {
         if (!e.currentTarget.contains(e.relatedTarget)) setActive(null);
       }}
     >
-      <div ref={grid} className="grid grid-cols-2" style={{ gap: GAP }}>
-        {WORK.map((w, i) => (
-          <div key={w.title} data-tile>
-            <a
-              href={w.link?.href ?? w.video}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`${w.title}: open ${w.link?.label ?? "video"}`}
-              onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}
-              onFocus={() => setActive(i)}
-              className={`block rounded-xl outline-none transition-opacity duration-300 ease-out ${active === null || i === active ? "" : "opacity-35"}`}
-            >
-              <VideoTile src={w.video} label={w.title} controls={false} />
-            </a>
+      <div ref={grid}>
+        <div className="grid grid-cols-2" style={{ gap: GAP }}>
+          {WORK.slice(0, FEATURED).map((w, i) => tile(w, i))}
+        </div>
+        {WORK.length > FEATURED && (
+          <div className="grid grid-cols-2 sm:grid-cols-3" style={{ gap: GAP, marginTop: GAP }}>
+            {WORK.slice(FEATURED).map((w, k) => tile(w, k + FEATURED))}
           </div>
-        ))}
+        )}
       </div>
 
       {/* Narrow screens: the titles wrap in a row like tabs, the description
@@ -104,7 +120,7 @@ export default function Work() {
             keeps the first title level with the description. */}
         <ul className="flex flex-wrap gap-x-4 sm:-my-[3px] sm:flex-col sm:gap-x-0">
           {WORK.map((w, i) => (
-            <li key={w.title}>
+            <li key={w.title} className={i === FEATURED ? "sm:mt-3" : undefined}>
               <button
                 type="button"
                 onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}
