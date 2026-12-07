@@ -7,6 +7,26 @@ html:has(.v2) body {
   color: var(--color-fg);
 }
 
+/* Dark theme: data-theme="dark" on <html> (ThemeToggle; applied before first
+   paint by the layout's boot script). Overrides the colour tokens, so every
+   colour utility (bg, text, border) follows. Warm near-black to match the cream;
+   the accent is lifted so it still reads on the dark background. */
+html[data-theme="dark"] {
+  --color-bg: #141312;
+  --color-fg: #ece6dd;
+  --color-surface: #1e1c1a;
+  --color-accent: #7b91ff;
+}
+html[data-theme="dark"]:has(.v2) {
+  color-scheme: dark;
+}
+/* ThemeToggle renders both icons; show the one for the current theme (a
+   moon in light mode, a sun in dark). */
+html[data-theme="dark"] .theme-icon-light,
+html:not([data-theme="dark"]) .theme-icon-dark {
+  display: none;
+}
+
 /* Touch: no grey/blue flash over whatever's tapped (links and buttons have
    their own hover/press styling). */
 html:has(.v2) {

@@ -4,6 +4,7 @@ import Work from "./_components/work/Work";
 import WorkHeader from "./_components/work/WorkHeader";
 import Words from "./_components/words/Words";
 import Socials from "./_components/Socials";
+import ThemeToggle from "./_components/theme/ThemeToggle";
 import PhotoStack from "./_components/PhotoStack";
 import PhotoCarousel from "./_components/photos/PhotoCarousel";
 import WhatIsThis from "./_components/WhatIsThis";
@@ -22,7 +23,10 @@ export default function Home() {
       <header className="pt-32">
         <div data-reveal style={reveal(0)} className="flex items-center justify-between gap-6">
           <h1 className={`${peralta.className} w-fit text-3xl`}>keijay</h1>
-          <Socials />
+          <div className="flex items-center gap-4">
+            <Socials />
+            <ThemeToggle />
+          </div>
         </div>
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">
           <p data-reveal style={reveal(1)}>
