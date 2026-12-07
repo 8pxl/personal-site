@@ -16,36 +16,30 @@ type Expanded = {
   trigger: HTMLButtonElement;
 };
 
-type Column = {
-  items: Photo[];
-  // Column height in units of column width (sum of height / width).
-  height: number;
-};
-
-// Greedy masonry: each photo goes to the currently shortest column. A photo's
-// rendered height scales with height / width, so that's what gets summed.
+// Masonry by longest-processing-time: tallest photos first, each into the
+// currently shortest column, which keeps the columns within a few px of each
+// other (filling in manifest order left a tall photo for the end and ~10% of
+// slack). Each column is then put back in manifest order. A photo's rendered
+// height scales with height / width, so that's what gets summed.
 function distributePhotos(photos: Photo[], columnsCount: number): Photo[][] {
-  const cols: Column[] = Array.from({ length: columnsCount }, () => ({
-    items: [],
-    height: 0,
-  }));
+  const ratio = (p: Photo) => p.height / p.width;
+  const cols = Array.from({ length: columnsCount }, () => ({ indices: [] as number[], height: 0 }));
+  const order = photos.map((_, i) => i).sort((a, b) => ratio(photos[b]) - ratio(photos[a]));
 
-  for (const p of photos) {
-    let bestIndex = 0;
-    for (let i = 1; i < cols.length; i++) {
-      if (cols[i].height < cols[bestIndex].height) bestIndex = i;
-    }
-    cols[bestIndex].items.push(p);
-    cols[bestIndex].height += p.height / p.width;
+  for (const i of order) {
+    let best = cols[0];
+    for (const col of cols) if (col.height < best.height) best = col;
+    best.indices.push(i);
+    best.height += ratio(photos[i]);
   }
 
-  return cols.map((c) => c.items);
+  return cols.map((c) => c.indices.sort((a, b) => a - b).map((i) => photos[i]));
 }
 
-// clamp() speeds make ScrollSmoother start in-viewport elements at their
-// natural position at scroll 0, so the columns are aligned on load with no
-// manual compensation; parallax diverges as you scroll.
-const COLUMN_SPEEDS = ["clamp(0.85)", "clamp(1.1)", "clamp(1.35)"];
+// Peak drift of each column as a fraction of the viewport height (+ is down).
+// Columns drift out and back along a sine arc over the whole page, so their
+// edges line up at the top and again at the bottom; only mid-scroll parallaxes.
+const COLUMN_DRIFT = [0.15, -0.08, -0.3];
 
 // Tailwind's md / lg breakpoints.
 function getColumnCount() {
@@ -110,6 +104,20 @@ export default function PhotosParallaxGrid({ photos }: { photos: Photo[] }) {
       .filter((fig) => getComputedStyle(fig).visibility === "hidden");
     if (hidden.length > 0) gsap.set(hidden, { autoAlpha: 1 });
   }, [columnCount]);
+
+  useGSAP(() => {
+    if (columnCount === null || columnCount < 2) return;
+    gsap.matchMedia().add("(prefers-reduced-motion: no-preference)", () => {
+      gsap.utils.toArray<HTMLElement>("[data-photos-column]", rootRef.current).forEach((col, i) => {
+        const peak = () => COLUMN_DRIFT[i] * window.innerHeight;
+        gsap.timeline({
+          scrollTrigger: { start: 0, end: "max", scrub: true, invalidateOnRefresh: true },
+        })
+          .to(col, { y: peak, ease: "sine.out" })
+          .to(col, { y: 0, ease: "sine.in" });
+      });
+    });
+  }, { scope: rootRef, dependencies: [columnCount], revertOnUpdate: true });
 
   useLayoutEffect(() => {
     if (stage === "leaving" || columnCount === null) return;
@@ -186,12 +194,7 @@ export default function PhotosParallaxGrid({ photos }: { photos: Photo[] }) {
             <div key={i}>
               <div
                 data-photos-column=""
-                // A lone column has nothing to drift against, and a slowed
-                // single column overruns the end of the page on mobile.
-                data-speed={columns.length > 1 ? COLUMN_SPEEDS[i] : undefined}
-                data-lag="0"
-                suppressHydrationWarning
-                className="flex flex-col gap-6 will-change-transform"
+                className="flex h-full flex-col gap-6 will-change-transform"
               >
                 {column.map((p) => (
                   <figure
@@ -199,7 +202,11 @@ export default function PhotosParallaxGrid({ photos }: { photos: Photo[] }) {
                     data-gsap=""
                     suppressHydrationWarning
                     className="group relative overflow-hidden rounded-2xl border border-white/10 bg-black/20"
-                    style={{ aspectRatio: `${p.width}/${p.height}` }}
+                    // Grid rows stretch every column to the tallest one; each
+                    // photo takes a share of the leftover few px in proportion
+                    // to its height (cropped by object-cover), so the columns
+                    // end flush.
+                    style={{ aspectRatio: `${p.width}/${p.height}`, flexGrow: p.height / p.width }}
                   >
                     <Image
                       src={p.src}
