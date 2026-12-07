@@ -25,7 +25,7 @@ export default function Home() {
         </div>
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">
           <p data-reveal style={reveal(1)}>
-            builds reliably unreliable robots, writes (wrote) code, climbs esoteric rocks, eats scrumptious food,
+            builds reliably unreliable robots, <s className="text-fg/50">writes</s> wrote code, climbs esoteric rocks, eats scrumptious food,
             takes photos
           </p>
           <p data-reveal style={reveal(2)}>
