@@ -3,13 +3,19 @@
 // flash it, scales from 97% out of its top-left corner with a strong ease-out,
 // closes without the delay; fade only with reduced motion), sized for a line.
 // It's a data-cloud-cover, so the particle cloud is erased over it while open.
+// With `image`, it's a card like PreviewLink's: the photo inset, the note as
+// its caption underneath.
+import Image from "next/image";
+
 export default function HoverNote({
   id,
   note,
+  image,
   children,
 }: {
   id: string;
   note: React.ReactNode;
+  image?: { src: string; width: number; height: number };
   children: React.ReactNode;
 }) {
   return (
@@ -25,9 +31,29 @@ export default function HoverNote({
         id={id}
         role="tooltip"
         data-cloud-cover=""
-        className="pointer-events-none invisible absolute top-full left-0 z-30 mt-3 origin-top-left scale-[0.97] rounded-xl border border-fg/10 bg-surface px-3 py-2 text-sm whitespace-nowrap text-fg/70 opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.16)] transition-[opacity,scale,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-focus-within:visible group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-150 motion-reduce:scale-100"
+        className={`pointer-events-none invisible absolute top-full left-0 z-30 mt-3 origin-top-left scale-[0.97] border border-fg/10 bg-surface text-sm text-fg/70 opacity-0 ${
+          image ? "w-80 rounded-2xl p-2" : "rounded-xl px-3 py-2 whitespace-nowrap"
+        } shadow-[0_12px_32px_rgba(27,25,23,0.16)] transition-[opacity,scale,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-focus-within:visible group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-150 motion-reduce:scale-100`}
       >
-        {note}
+        {image ? (
+          <>
+            <span className="block overflow-hidden rounded-xl border border-fg/10">
+              <Image
+                src={image.src}
+                alt=""
+                width={image.width}
+                height={image.height}
+                sizes="304px"
+                loading="lazy"
+                fetchPriority="low"
+                className="block h-auto w-full"
+              />
+            </span>
+            <span className="block px-2 pt-2.5 pb-1.5 leading-relaxed">{note}</span>
+          </>
+        ) : (
+          note
+        )}
       </span>
     </span>
   );

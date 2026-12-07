@@ -27,7 +27,15 @@ export default function Home() {
         </div>
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">
           <p data-reveal style={reveal(1)}>
-            builds reliably unreliable robots, <s className="text-fg/50">writes</s> wrote code, climbs esoteric rocks, eats scrumptious food,
+            builds reliably unreliable{" "}
+            <HoverNote
+              id="robot-note"
+              note="a robot i'm particularly proud of"
+              image={{ src: "/links/robot.jpg", width: 800, height: 533 }}
+            >
+              robots
+            </HoverNote>
+            , <s className="text-fg/50">writes</s> wrote code, climbs esoteric rocks, eats scrumptious food,
             takes pretty{" "}
             {/* Opens the photo grid over the page (the intercepted /photos
                 route), like clicking the carousel: no page wipe. */}
