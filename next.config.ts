@@ -5,7 +5,12 @@ import createMDX from "@next/mdx";
 const nextConfig: NextConfig = {
   // Configure `pageExtensions` to include markdown and MDX files
   pageExtensions: ['js', 'jsx', 'md', 'mdx', 'ts', 'tsx'],
-  // Optionally, add any other Next.js config below
+  // The old site moved under /v1, but /resume is out in the world (on
+  // applications, profiles): keep serving the resume page there. A rewrite,
+  // not a redirect, so the address stays /resume.
+  async rewrites() {
+    return [{ source: "/resume", destination: "/v1/resume" }];
+  },
 }
 
 const withMDX = createMDX({
