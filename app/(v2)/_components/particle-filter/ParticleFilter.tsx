@@ -174,7 +174,7 @@ export default function ParticleFilter() {
     // HOVER_R while a white disc grows out from its centre, leaving a RING-
     // thick black edge. Eased toward its target (~60ms), both ways.
     const CLICKABLE = "a, button, [role='button'], label, summary, input, select, textarea";
-    const HOVER_R = 11; // px
+    const HOVER_R = 7; // px (14px across)
     const RING = 3; // px
     const HOVER_TAU = 0.06; // s
     let overClickable = false;
