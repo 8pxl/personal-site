@@ -50,9 +50,10 @@ export default function Home() {
               iconBg="#1A1A1F"
               iconScale={0.62}
               preview="/links/respan-preview.jpg"
+              previewSize={[800, 548]}
               name="Respan"
               domain="respan.ai"
-              description="Observability for AI agents: route, monitor, and evaluate every agent run."
+              description="The best AI gateway with evals and observability built in :)"
             >
               respan
             </PreviewLink>{" "}

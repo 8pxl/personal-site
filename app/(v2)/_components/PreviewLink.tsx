@@ -13,6 +13,8 @@ type Props = {
   // Hover card: a preview image of the site, its name, domain and a line
   // about it.
   preview: string;
+  // The preview's pixel size, for its aspect ratio.
+  previewSize?: [number, number];
   name: string;
   domain: string;
   description: string;
@@ -55,6 +57,7 @@ export default function PreviewLink({
   iconBg = "#fff",
   iconScale = 0.7,
   preview,
+  previewSize = [800, 420],
   name,
   domain,
   description,
@@ -76,7 +79,7 @@ export default function PreviewLink({
         className="pointer-events-none invisible absolute top-full left-0 z-20 mt-2 w-80 origin-top-left scale-[0.96] rounded-2xl border border-fg/10 bg-surface p-2 text-left opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.18)] transition-[opacity,scale,visibility] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] select-none group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-100 group-focus-visible:visible group-focus-visible:scale-100 group-focus-visible:opacity-100 motion-reduce:scale-100"
       >
         <span className="block overflow-hidden rounded-xl border border-fg/10">
-          <Image src={preview} alt="" width={800} height={420} sizes="304px" loading="eager" className="block h-auto w-full" />
+          <Image src={preview} alt="" width={previewSize[0]} height={previewSize[1]} sizes="304px" loading="eager" className="block h-auto w-full" />
         </span>
         <span className="flex items-center justify-between gap-3 px-2 pt-3 text-[15px]">
           <span className="flex items-center gap-2 font-medium">
