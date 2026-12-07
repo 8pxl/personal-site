@@ -25,8 +25,9 @@ const INTRO = "a selection of things ive done";
 // - All descriptions sit stacked in one grid cell, with only the active one
 //   visible, so the column is as tall as the longest and nothing below jumps.
 // - Each clip links to its project (or the full video when there's no link).
-// - The clips rise and fade in once, staggered in reading order, when the
-//   grid scrolls into view. That runs on a wrapper around each link, so it
+// - The clips rise and fade in tied to scroll (scrubbed, so they slide back
+//   out when you scroll up), each by its own position, the right column a
+//   beat behind the left. That runs on a wrapper around each link, so it
 //   doesn't fight the link's hover dim. Off with reduced motion.
 export default function Work() {
   const [active, setActive] = useState<number | null>(null);
@@ -37,17 +38,20 @@ export default function Work() {
       gsap.registerPlugin(ScrollTrigger);
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.from("[data-tile]", {
-          scrollTrigger: {
-            trigger: grid.current,
-            start: "top 85%",
-            once: true,
-          },
-          autoAlpha: 0,
-          y: 40,
-          duration: 0.9,
-          stagger: 0.08,
-          ease: "power3.out",
+        gsap.utils.toArray<HTMLElement>("[data-tile]").forEach((tile, i) => {
+          const lag = (i % 2) * 6; // % of the viewport
+          gsap.from(tile, {
+            scrollTrigger: {
+              trigger: tile,
+              start: `top ${100 - lag}%`,
+              end: `top ${65 - lag}%`,
+              scrub: true,
+              invalidateOnRefresh: true,
+            },
+            autoAlpha: 0,
+            y: 60,
+            ease: "power2.out",
+          });
         });
       });
       return () => mm.revert();
