@@ -86,9 +86,11 @@ export default function ParticleFilter() {
     if (!canvas || !ctx || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
 
     let fg = getComputedStyle(canvas).getPropertyValue("--color-fg").trim() || "#1B1917";
+    let bg = getComputedStyle(canvas).getPropertyValue("--color-bg").trim() || "#FFF8F1";
     // Themes (prototype) can change the text colour; follow it.
     const onTheme = () => {
       fg = getComputedStyle(canvas).getPropertyValue("--color-fg").trim() || fg;
+      bg = getComputedStyle(canvas).getPropertyValue("--color-bg").trim() || bg;
       settled = false;
     };
     window.addEventListener("v2-theme", onTheme);
@@ -171,7 +173,7 @@ export default function ParticleFilter() {
     const ARROW_TAU = 0.04; // s
     const DOT = 4; // px radius (8px across)
     // Over something clickable the dot expands into a ring: it grows to
-    // HOVER_R while a white disc grows out from its centre, leaving a RING-
+    // HOVER_R while a page-coloured disc grows out from its centre, leaving a RING-
     // thick black edge. Eased toward its target (~60ms), both ways.
     const CLICKABLE = "a, button, [role='button'], label, summary, input, select, textarea";
     const HOVER_R = 7; // px (14px across)
@@ -210,7 +212,7 @@ export default function ParticleFilter() {
       if (inner > 0.2) {
         ctx.beginPath();
         ctx.arc(arrowX, arrowY, inner, 0, Math.PI * 2);
-        ctx.fillStyle = "#fff";
+        ctx.fillStyle = bg; // the page colour, as if the ring were cut out
         ctx.fill();
       }
       const r = R + 2;
