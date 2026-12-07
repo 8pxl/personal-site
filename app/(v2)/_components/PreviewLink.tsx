@@ -25,7 +25,7 @@ type Props = {
 // An inline-block that clips its contents, so its baseline is exactly its
 // bottom edge (a flex box would take it from the image instead); it drops
 // 0.22em below the text baseline, centring its 1.15em on the line.
-function Badge({ icon, iconBg, iconScale }: { icon: string; iconBg: string; iconScale: number }) {
+export function Badge({ icon, iconBg, iconScale }: { icon: string; iconBg: string; iconScale: number }) {
   // An <img> keeps its natural size unless sized explicitly (insets alone
   // don't stretch it), so position and size are both set.
   const box = {

@@ -44,14 +44,16 @@ export default function Home() {
               robots
             </HoverNote>
             , <s className="text-fg/50">writes</s> wrote code, climbs esoteric rocks, eats scrumptious{" "}
-            <a
+            <HoverNote
+              id="food-note"
               href="https://beliapp.co/profile/keej"
-              target="_blank"
-              rel="noreferrer"
-              className="underline decoration-fg/30 underline-offset-4 outline-none transition-colors hover:decoration-fg focus-visible:decoration-fg"
+              icon="/links/beli-icon.png"
+              iconScale={0.85}
+              note="check out my beli"
+              image={{ src: "/links/beli-plated.jpg", width: 800, height: 1423 }}
             >
               food
-            </a>
+            </HoverNote>
             , takes pretty{" "}
             {/* Opens the photo grid over the page (the intercepted /photos
                 route), like clicking the carousel: no page wipe. */}
