@@ -192,20 +192,15 @@ export default function ParticleFilter() {
           vh
         );
 
-        // TOF readings from the true cursor: noise plus each beam's bias.
-        // Text is a dead zone: over it the sensor gets no returns at all, so
-        // the filter runs on dead reckoning alone and the cloud widens until
-        // the cursor comes back out into the open.
-        const blind = world.contains(mouseX, mouseY);
+        // TOF readings from the true cursor: noise plus each beam's bias,
+        // or MAX_RANGE for "no return" when nothing is within range.
         for (let b = 0; b < BEAMS; b++) {
           rangeBias[b] = ou(rangeBias[b], RANGE_BIAS, RANGE_BIAS_TAU, dt);
-          if (blind) {
-            valid[b] = 0;
-            continue;
-          }
           const t = world.raycast(mouseX, mouseY, BEAM_COS[b], BEAM_SIN[b]);
-          valid[b] = t < MAX_RANGE ? 1 : 0;
-          ranges[b] = Math.max(0, t + rangeBias[b] + gauss() * (RANGE_NOISE + RANGE_NOISE_PER_PX * t));
+          valid[b] = 1;
+          ranges[b] = t >= MAX_RANGE
+            ? MAX_RANGE
+            : Math.min(MAX_RANGE, Math.max(0, t + rangeBias[b] + gauss() * (RANGE_NOISE + RANGE_NOISE_PER_PX * t)));
         }
         mcl.correct(world, ranges, valid);
         if (searching && mcl.bestFit > FOUND_FIT) searching = false;

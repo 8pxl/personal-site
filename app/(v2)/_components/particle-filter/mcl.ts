@@ -17,7 +17,12 @@
 // opposite pairs pin down x and y.
 const BEAM_ANGLES = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
 export const BEAMS = BEAM_ANGLES.length;
-export const MAX_RANGE = 1400; // px; longer readings count as "no return"
+// Short-range sensors: beams only return within this distance. Out in open
+// space the filter is mostly running blind and the cloud loosens and drifts;
+// near text or a screen edge it locks back on. A "no return" still says
+// "nothing within MAX_RANGE this way", which rules out particles that would
+// have seen something.
+export const MAX_RANGE = 250; // px
 
 // Snapped so cos(PI / 2) is exactly 0, not 6e-17: axis-aligned beams then
 // take the fast path in World.raycast.
@@ -79,13 +84,6 @@ export class World {
       this.right[i] = rects[i].right;
       this.bottom[i] = rects[i].bottom;
     }
-  }
-
-  // Whether (x, y) is inside any text box.
-  contains(x: number, y: number) {
-    const { count, left, top, right, bottom } = this;
-    for (let i = 0; i < count; i++) if (x >= left[i] && x <= right[i] && y >= top[i] && y <= bottom[i]) return true;
-    return false;
   }
 
   // Distance from (x, y) along (c, s) to the first text box or screen edge.
@@ -276,7 +274,11 @@ export class Mcl {
       const px = x[i], py = y[i];
       for (let b = 0; b < BEAMS; b++) {
         if (!valid[b]) continue;
-        l += logLikelihood(ranges[b], world.raycast(px, py, BEAM_COS[b], BEAM_SIN[b]));
+        // Both sides clipped at MAX_RANGE: a "no return" (reading ==
+        // MAX_RANGE) fits particles that expect nothing in range, and
+        // penalises ones that expect a hit.
+        const expected = Math.min(MAX_RANGE, world.raycast(px, py, BEAM_COS[b], BEAM_SIN[b]));
+        l += logLikelihood(ranges[b], expected);
       }
       lw[i] = l;
       if (l > maxL) maxL = l;
