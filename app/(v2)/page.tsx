@@ -51,7 +51,7 @@ export default function Home() {
               icon="/links/beli-icon.png"
               iconScale={0.85}
               note="check out my beli"
-              image={{ src: "/links/beli-recap.jpg", width: 800, height: 864 }}
+              image={{ src: "/links/beli-plated-2026.jpg", width: 800, height: 923 }}
             >
               food
             </HoverNote>
