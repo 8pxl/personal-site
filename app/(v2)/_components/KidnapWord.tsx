@@ -3,8 +3,9 @@
 import { useEffect, useRef } from "react";
 
 // A word that "kidnaps" the particle filter: rest the mouse on it for DWELL
-// and the filter is thrown back to a uniform spread ("v2-kidnap" event,
-// handled in ParticleFilter.tsx). Once per hover; it re-arms on leave.
+// and the filter is thrown back to a uniform spread around the word
+// ("v2-kidnap" event, handled in ParticleFilter.tsx). Once per hover; it
+// re-arms on leave.
 //
 // The motion is a little spring simulation, not CSS keyframes, so every
 // phase hands off smoothly from wherever the last one left the word:
@@ -46,8 +47,10 @@ export default function KidnapWord({ children }: { children: React.ReactNode }) 
     let fired = false;
     let raf = 0, last = 0;
 
+    // Tells the filter where: the word's centre on screen.
     const fire = () => {
-      window.dispatchEvent(new Event("v2-kidnap"));
+      const r = el.getBoundingClientRect();
+      window.dispatchEvent(new CustomEvent("v2-kidnap", { detail: { x: r.left + r.width / 2, y: r.top + r.height / 2 } }));
     };
 
     // Ends the wind-up: the rattle continues as a free spring from its

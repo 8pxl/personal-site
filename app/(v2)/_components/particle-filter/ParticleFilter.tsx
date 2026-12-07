@@ -41,6 +41,8 @@ const GLIDE_TAU = 0.12; // s
 // growing with sqrt(time)) until a particle explains every reading this well.
 const SEARCH_RATE = 200; // px / sqrt(s)
 const FOUND_FIT = 0.5;
+// How far around the word "unreliable" its rescatter reaches (KidnapWord).
+const KIDNAP_RADIUS = 400; // px
 
 // One step of an Ornstein-Uhlenbeck process: a value that wanders randomly
 // but is pulled back toward zero, with spread `sigma` and memory `tau`.
@@ -330,8 +332,8 @@ export default function ParticleFilter() {
       // Kidnapped: start over from a uniform spread (even if the cursor is
       // still).
       if (rescatter && scattered) {
-        rescatter = false;
-        mcl.scatter(vw, vh);
+        mcl.scatterAround(rescatter.x, rescatter.y, KIDNAP_RADIUS, vw, vh);
+        rescatter = null;
         // The new spread shows at once, not gliding out from the old spot.
         drawX.set(mcl.x.subarray(0, mcl.n));
         drawY.set(mcl.y.subarray(0, mcl.n));

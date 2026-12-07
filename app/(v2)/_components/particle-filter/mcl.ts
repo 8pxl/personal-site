@@ -259,6 +259,25 @@ export class Mcl {
     this.cov.xy = 0;
   }
 
+  // Local re-localisation: somewhere within `radius` of (cx, cy), uniformly
+  // over the disc (kept on screen).
+  scatterAround(cx: number, cy: number, radius: number, width: number, height: number) {
+    for (let i = 0; i < this.n; i++) {
+      const r = radius * Math.sqrt(rand());
+      const t = rand() * 2 * Math.PI;
+      this.x[i] = Math.min(width - 1, Math.max(0, cx + r * Math.cos(t)));
+      this.y[i] = Math.min(height - 1, Math.max(0, cy + r * Math.sin(t)));
+      this.vx[i] = gauss() * ERR_SIGMA;
+      this.vy[i] = gauss() * ERR_SIGMA;
+    }
+    this.w.fill(1 / this.n);
+    // A uniform disc's spread (see scatter).
+    this.mean.x = cx;
+    this.mean.y = cy;
+    this.cov.xx = this.cov.yy = (radius * radius) / 4;
+    this.cov.xy = 0;
+  }
+
   // Motion update over dt seconds: the (noisy, biased) odometry delta plus
   // each particle's own drifting error velocity.
   predict(dx: number, dy: number, dt: number, width: number, height: number) {
