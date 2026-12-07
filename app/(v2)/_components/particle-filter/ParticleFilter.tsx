@@ -101,7 +101,10 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
     let vw = 0, vh = 0;
     let mouseX = 0, mouseY = 0, lastX = 0, lastY = 0;
     let present = false; // cursor inside the window
-    let kidnapped = true; // next movement is a jump the odometry didn't see
+    // No cursor position yet: the first movement has no odometry. Later exits
+    // and re-entries (window blur, cursor leaving) keep the particles where
+    // they are; the jump between positions is applied as ordinary odometry.
+    let kidnapped = true;
     let mapDirty = true;
     let lastScroll = NaN;
     let scattered = false;
@@ -195,11 +198,8 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
         // Odometry: the true delta, scaled wrong, jittered and biased.
         let dx = mouseX - lastX, dy = mouseY - lastY;
         if (kidnapped) {
-          // Entered (or re-entered) the window somewhere unknown: no odometry
-          // for the jump, and start over from a uniform spread.
           dx = dy = 0;
           kidnapped = false;
-          mcl.scatter(vw, vh);
         }
         lastX = mouseX;
         lastY = mouseY;
@@ -231,10 +231,7 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
       mouseX = e.clientX;
       mouseY = e.clientY;
       moved = true;
-      if (!present) {
-        present = true;
-        kidnapped = true;
-      }
+      present = true;
     };
     // Click anywhere (but on a link or control) to throw the filter back to
     // a uniform spread and watch it re-converge; the dots glide out.
