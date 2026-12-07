@@ -380,11 +380,16 @@ export default function PhotoGrid({
         p.y = p.ty;
         place();
         raf = 0;
+        delete root.dataset.moving;
       }
     };
+    // data-moving while the grid glides (drag, throw, wheel, keys): the
+    // hover lift is off then, so photos sliding under a still cursor don't
+    // each pop up in turn (v2.css).
     const wake = () => {
       if (!raf) {
         prev = 0;
+        root.dataset.moving = "";
         raf = requestAnimationFrame(tick);
       }
     };

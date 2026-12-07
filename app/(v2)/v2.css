@@ -83,22 +83,29 @@ html:has(.v2) {
   }
 }
 
-/* Photo grid: a photo grows a touch under the pointer (not while dragging
-   the grid, or while a photo is open full size). No shadow: the photos sit
+/* Photo grid: a photo grows under the pointer (not while the grid is moving
+   or being dragged, or while a photo is open full size). No shadow: the photos sit
    close together and it smudges onto the neighbours. `scale`, not
    `transform`: the grid's own animations drive the box's transform, and the
    two properties stack. !important because GSAP leaves an inline
    `scale: none` on every box it has animated (all of them, on open), which
-   would otherwise beat this rule. The hovered tile is raised so it overlaps its
-   neighbours rather than sliding under them. */
+   would otherwise beat this rule. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .v2-pan .v2-photo {
-    transition: scale 350ms cubic-bezier(0.23, 1, 0.32, 1);
+    transition: scale 600ms cubic-bezier(0.23, 1, 0.32, 1);
   }
-  .v2-pan:not([data-dragging]):not(:has(.v2-zoom-out)) .v2-photo:hover {
-    scale: 1.04 !important;
+  .v2-pan:not([data-dragging]):not([data-moving]):not(:has(.v2-zoom-out)) .v2-photo:hover {
+    scale: 1.5 !important;
+  }
+  /* Raised at once on hover, and kept raised until the shrink back has
+     finished (the z-index change waits out the 600ms), so a photo never
+     slides under its neighbours while it's still big. */
+  .v2-pan [data-tile] {
+    z-index: 0;
+    transition: z-index 0s 600ms;
   }
   .v2-pan [data-tile]:has(.v2-photo:hover) {
     z-index: 1;
+    transition-delay: 0s;
   }
 }
