@@ -7,12 +7,18 @@ import { useGSAP } from "@gsap/react";
 
 // The heading's scroll tween: it starts when the heading's top reaches 85%
 // of the viewport and runs over `distance` px of scroll. Exported so the
-// clips can run on the same clock (the first one exactly in step, keeping a
-// constant gap under the heading).
+// clips, carousel and words run on the same clock (the first one exactly in
+// step, keeping a constant gap under the heading).
+// Narrow screens (phones): content is small relative to the screen, so on
+// the desktop timing things were still faded until they were near the top
+// third. There it starts as soon as the heading enters and runs over less
+// scroll. Read once on load (it's only used in client effects; the server
+// copy is never used).
+const NARROW = typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
 export const HEADING_SCROLL = {
-  start: "top 85%",
-  distance: 220,
-  y: 40,
+  start: NARROW ? "top 100%" : "top 85%",
+  distance: NARROW ? 140 : 220,
+  y: NARROW ? 24 : 40,
   ease: "none",
 } as const;
 

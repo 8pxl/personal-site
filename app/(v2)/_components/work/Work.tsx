@@ -11,8 +11,11 @@ import { HEADING_SCROLL } from "./WorkHeader";
 // Gap between tiles.
 const GAP = "0.5rem";
 
-// Scroll (px) between one clip starting to rise and the next.
-const STAGGER = 90;
+// Scroll (px) between one clip starting to rise and the next. Tighter on
+// narrow screens, where the whole grid is on screen at once and the last clip
+// would otherwise still be faded near the top of it.
+const STAGGER =
+  typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches ? 40 : 90;
 
 // The work section: every clip on screen at once in a 2-wide grid, then a
 // two-column section underneath with the titles on the left and the active
