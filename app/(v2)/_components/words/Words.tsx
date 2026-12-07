@@ -20,8 +20,18 @@ export default function Words({ limit }: { limit?: number }) {
       <div className="flex flex-col gap-20">
         {words.map((w) => {
           // The leading also goes on the Clamp, whose 10-line cap is in `lh`.
-          const leading = w.kind === "poem" ? "leading-loose" : "leading-relaxed";
-          const body = <div className={`whitespace-pre-wrap text-fg/80 ${leading}`}>{w.body}</div>;
+          const leading = "leading-relaxed";
+          // Blank lines split it into stanzas / paragraphs, spaced a little
+          // under a full line apart; line breaks inside one are kept.
+          const body = (
+            <div className={`flex flex-col gap-[0.8em] text-fg/80 ${leading}`}>
+              {w.body.split(/\n\s*\n/).map((block, i) => (
+                <p key={i} className="whitespace-pre-wrap">
+                  {block}
+                </p>
+              ))}
+            </div>
+          );
           return (
             <article key={w.slug}>
               <p className="text-sm text-fg/40">
