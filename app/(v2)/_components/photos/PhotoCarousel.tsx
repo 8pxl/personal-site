@@ -272,7 +272,7 @@ export default function PhotoCarousel() {
             aria-label={`photo ${i + 1} of ${photos.length}: open the grid`}
             onClick={() => open(i)}
             onFocus={() => bringIntoView.current(i)}
-            className="absolute top-0 left-0 h-full overflow-hidden rounded-[4px] bg-fg/5 outline-none will-change-transform focus-visible:ring-2 focus-visible:ring-accent"
+            className="absolute top-0 left-0 h-full overflow-hidden rounded-xl bg-fg/5 outline-none will-change-transform focus-visible:ring-2 focus-visible:ring-accent"
             style={{ aspectRatio: `${p.width} / ${p.height}` }}
           >
             <div

@@ -324,7 +324,7 @@ export default function PhotoGrid({ start, onClose }: { start: GridStart; onClos
               ref={(el) => {
                 boxes.current[i] = el;
               }}
-              className="relative h-full w-full overflow-hidden rounded-[4px] bg-fg/5"
+              className="relative h-full w-full overflow-hidden rounded-xl bg-fg/5"
             >
               <div
                 ref={(el) => {
