@@ -293,11 +293,11 @@ function drawContours(
     ctx.stroke();
   }
 }
-// Rings: start fading in under ~320px rms and are fully visible below
-// ~150px, well before the dots go, so for a while both show. They also need
+// Rings: start fading in under ~600px rms and are fully visible below
+// ~300px, long before the dots go, so for a while both show. They also need
 // the density to reach their fixed level to exist at all.
-const RINGS_HIDDEN_ABOVE = 320;
-const RINGS_FULL_BELOW = 150;
+const RINGS_HIDDEN_ABOVE = 600;
+const RINGS_FULL_BELOW = 300;
 let ringsShown = 0;
 function ringVisibility(s: Scene) {
   const target = 1 - smoothstep(RINGS_FULL_BELOW, RINGS_HIDDEN_ABOVE, spread(s));
@@ -306,9 +306,11 @@ function ringVisibility(s: Scene) {
   return ringsShown;
 }
 
-// Fixed ring levels, in particles per 6px cell after blur. Spread out
-// (~0.04 per cell) nothing is dense enough for a ring; locked on peaks ~16.
-const CONTOUR_OUTER = 1;
+// Fixed ring levels, in particles per 6px cell after blur. Fully spread out
+// averages ~0.04 per cell (random clumps up to ~0.2), so nothing reaches a
+// ring; locked on peaks ~16. The outer ring forms once the cloud is under
+// ~240px rms, the inner one under ~55px.
+const CONTOUR_OUTER = 0.3;
 const CONTOUR_INNER = 6;
 const dotsLayer = new TrailLayer(0.12);
 const dotsThin = new PoissonThin(EVEN_SPACING);
