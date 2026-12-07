@@ -19,13 +19,16 @@ export default function WhatIsThis() {
         id="what-is-this"
         role="tooltip"
         data-cloud-cover=""
-        className="pointer-events-none invisible absolute top-full left-0 z-30 mt-3 w-80 origin-top-left scale-[0.97] rounded-xl border border-fg/10 bg-bg p-4 text-sm leading-relaxed opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.16)] transition-[opacity,scale,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-focus-within:visible group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-150 motion-reduce:scale-100"
+        className="pointer-events-none invisible absolute top-full left-0 z-30 mt-3 w-80 origin-top-left scale-[0.97] rounded-2xl border border-fg/10 bg-white p-2 text-left opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.16)] transition-[opacity,scale,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-focus-within:visible group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-150 motion-reduce:scale-100"
       >
-        a particle filter (monte carlo localization) trying to find your cursor. it never sees where your mouse
-        actually is: just noisy movement, plus three range sensors bouncing off the text, photos and videos.
-        <span className="mt-2 block">
-          each dot is a guess; the rings hold half and 90% of them. click to scatter it, or leave the window and
-          watch it search.
+        <span className="flex items-center justify-between gap-3 px-2 pt-2 text-[15px]">
+          <span className="font-medium">monte carlo localization</span>
+          <span className="text-fg/45">particle filter</span>
+        </span>
+        <span className="block px-2 pt-1.5 pb-2 text-sm leading-relaxed text-fg/60">
+          a guess at where your cursor is. it never sees your mouse, just noisy movement plus three range sensors
+          bouncing off the text, photos and videos. each dot is a guess; the rings hold half and 90% of them.
+          <span className="mt-2 block">click to scatter it, or leave the window and watch it search.</span>
         </span>
       </span>
     </span>
