@@ -77,7 +77,7 @@ export default function AwesomeMode() {
         onClick={() => mclSettings.setOpen(!open)}
         className="underline decoration-fg/40 decoration-dotted underline-offset-4 outline-none transition-colors hover:decoration-fg focus-visible:decoration-fg"
       >
-        awesome mode <b className="font-semibold">{on ? "on" : "off"}</b>
+        awesome mode {on ? "on" : "off"}
       </button>
 
       <span
