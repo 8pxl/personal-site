@@ -48,7 +48,7 @@ export const mclSettings = {
   // What the filter runs with: the panel's values while awesome mode is on.
   effective: (): Values => (state.on ? state.values : DEFAULTS),
   setOn(on: boolean) {
-    state = { ...state, on, open: on };
+    state = { ...state, on };
     listeners.forEach((l) => l());
   },
   setOpen(open: boolean) {

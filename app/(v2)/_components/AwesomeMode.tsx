@@ -38,15 +38,16 @@ function Switch({ on, onChange, children }: { on: boolean; onChange: (on: boolea
   );
 }
 
-// "awesome mode", on the line after "where is my cursor?": a pill that turns
-// it on and off, and the words, which open its own popover (like the
-// tooltips: scales from 97% out of its top-left corner, strong ease-out) of
-// knobs on the particle filter (settings.ts): how many rays, how far they
-// reach, and the particle count. Plus a debug view (debug.ts) and live
-// numbers (written in by ParticleFilter).
-// Turning it on opens the popover; Escape, "close" or a click elsewhere
-// closes it without turning it off. Turning it off closes it too and puts
-// the filter back to normal; the knobs keep their values for next time.
+// "awesome mode on/off", on the line after "where is my cursor?": the words
+// open its own popover (like the tooltips: scales from 97% out of its
+// top-left corner, strong ease-out) with the switch that turns it on and
+// off, and knobs on the particle filter (settings.ts): how many rays, how
+// far they reach, and the particle count. Plus a debug view (debug.ts) and
+// live numbers (written in by ParticleFilter). The knobs only apply while
+// it's on (dimmed when off).
+// Escape, "close", the words again or a click elsewhere close the popover.
+// Turning it off puts the filter back to normal; the knobs keep their values
+// for next time.
 // Over the popover the real cursor shows instead of the estimate's dot
 // (v2.css, ParticleFilter): sliders want a pointer that's where it says it
 // is. It's a data-cloud-cover, so the cloud fades over it.
@@ -68,25 +69,15 @@ export default function AwesomeMode() {
   }, [open]);
 
   return (
-    <span data-awesome="" className="relative inline-flex items-center gap-2 align-middle">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label="awesome mode"
-        onClick={() => mclSettings.setOn(!on)}
-        className="group/switch inline-flex outline-none"
-      >
-        <Pill on={on} />
-      </button>
+    <span data-awesome="" className="relative inline-block">
       <button
         type="button"
         aria-expanded={open}
         aria-controls="awesome-knobs"
-        onClick={() => (on ? mclSettings.setOpen(!open) : mclSettings.setOn(true))}
+        onClick={() => mclSettings.setOpen(!open)}
         className="underline decoration-fg/40 decoration-dotted underline-offset-4 outline-none transition-colors hover:decoration-fg focus-visible:decoration-fg"
       >
-        awesome mode
+        awesome mode <b className="font-semibold">{on ? "on" : "off"}</b>
       </button>
 
       <span
@@ -100,7 +91,13 @@ export default function AwesomeMode() {
           open ? "visible scale-100 opacity-100" : "pointer-events-none invisible scale-[0.97] opacity-0"
         }`}
       >
-        <span className="flex flex-col gap-3">
+        <Switch on={on} onChange={mclSettings.setOn}>
+          <span className="font-medium">awesome mode</span>
+        </Switch>
+
+        <span
+          className={`mt-4 flex flex-col gap-3 border-t border-fg/10 pt-3 transition-opacity duration-200 ${on ? "" : "opacity-40"}`}
+        >
           {KNOBS.map((k) => {
             const v = values[k.key];
             return (
@@ -125,9 +122,11 @@ export default function AwesomeMode() {
         </span>
 
         <span className="mt-4 block border-t border-fg/10 pt-3">
-          <Switch on={values.debug} onChange={(debug) => mclSettings.set({ debug })}>
-            <span className="text-fg/70">debug view</span>
-          </Switch>
+          <span className={`block transition-opacity duration-200 ${on ? "" : "opacity-40"}`}>
+            <Switch on={values.debug} onChange={(debug) => mclSettings.set({ debug })}>
+              <span className="text-fg/70">debug view</span>
+            </Switch>
+          </span>
           <span className="mt-2 flex items-center justify-between gap-3">
             <span id="mcl-readout" className="font-mono text-[11px] text-fg/45 tabular-nums">
               move the mouse
