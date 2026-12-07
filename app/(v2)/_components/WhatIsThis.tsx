@@ -4,7 +4,7 @@
 // on hover or keyboard focus after 150ms (so passing over doesn't flash it),
 // scaling from 97% out of its top-left corner (where the trigger is) with a
 // strong ease-out; it closes without the delay. Reduced motion: fade only.
-// It's a data-cloud-cover, so the cloud is erased over it while it's open.
+// It's a data-cloud-cover, so the cloud fades over it (like behind text) while it's open.
 export default function WhatIsThis() {
   return (
     <span className="group relative inline-block">

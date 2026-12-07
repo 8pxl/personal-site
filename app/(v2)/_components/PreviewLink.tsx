@@ -72,7 +72,7 @@ export default function PreviewLink({
       {/* Decorative (the link already says where it goes), so aria-hidden.
           `invisible` when closed, not just transparent, so its text never
           ends up in copied selections. A data-cloud-cover: the particle
-          cloud is erased over it while it's open. */}
+          cloud fades over it (like behind text) while it's open. */}
       <span
         aria-hidden
         data-cloud-cover=""

@@ -22,7 +22,8 @@ export type Scene = {
   fg: string;
   // Text line boxes (viewport px): the cloud is partly erased behind them.
   text: readonly { left: number; top: number; right: number; bottom: number }[];
-  // Pop-ups showing right now (viewport px): the cloud is fully erased there.
+  // Pop-ups showing right now (viewport px): the cloud is faded there like
+  // behind text.
   covers: readonly { left: number; top: number; right: number; bottom: number }[];
 };
 
@@ -627,8 +628,10 @@ export function drawCloud(ctx: CanvasRenderingContext2D, s: Scene) {
   unionInto(lastDrawn, layerBox);
   if (!isEmpty(drawnRings)) unionInto(lastDrawn, snapBox(drawnRings, 2, s));
 
-  knockOut(ctx, s.text, KNOCKOUT_STRENGTH, KNOCKOUT_PAD, dpr, lastDrawn);
-  knockOut(ctx, s.covers, 1, 2, dpr, lastDrawn);
+  // Open pop-ups (tooltips, link previews) count as text: the cloud is faded
+  // over them the same amount, in one pass so it doesn't fade twice where a
+  // pop-up sits on top of text.
+  knockOut(ctx, s.covers.length ? [...s.text, ...s.covers] : s.text, KNOCKOUT_STRENGTH, KNOCKOUT_PAD, dpr, lastDrawn);
 }
 
 // ---- text knockout ----------------------------------------------------------------
