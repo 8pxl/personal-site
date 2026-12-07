@@ -259,7 +259,7 @@ export default function PhotoCarousel() {
         role="region"
         aria-roledescription="carousel"
         aria-label="photos"
-        className="relative h-[220px] w-full touch-pan-y overflow-hidden select-none sm:h-[280px]"
+        className="relative h-[220px] w-full touch-pan-y overflow-hidden rounded-xl [clip-path:inset(0_round_0.75rem)] select-none sm:h-[280px]"
         style={{ visibility: "hidden" }}
       >
         {photos.map((p, i) => (
