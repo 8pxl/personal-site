@@ -103,16 +103,24 @@ html:has(.v2) {
   }
 }
 
-/* The "where is my cursor?" tooltip stays open while awesome mode is on
-   (its sliders are in it). Unlayered, so it beats the tooltip's own
+/* The "where is my cursor?" tooltip stays open while awesome mode's knobs
+   are pinned (AwesomeMode.tsx). Unlayered, so it beats the tooltip's own
    hidden-until-hover utilities. */
-[data-awesome-card]:has([data-awesome="on"]) {
+[data-awesome-card]:has([data-pinned]) {
   visibility: visible;
   opacity: 1;
   scale: 1;
   pointer-events: auto;
 }
-/* ...and holds only the sliders: the explanation steps aside. */
+/* Closed by hand (AwesomeMode.tsx): hidden, despite hover or focus, until
+   the pointer leaves. */
+[data-awesome-card]:has([data-dismissed]) {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+/* While awesome mode is on it holds only the sliders: the explanation
+   steps aside. */
 [data-awesome-card]:has([data-awesome="on"]) [data-awesome-about] {
   display: none;
 }

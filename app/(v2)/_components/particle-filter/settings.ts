@@ -47,8 +47,10 @@ export const KNOBS: {
 
 export const DEFAULTS = Object.fromEntries([...KNOBS.map((k) => [k.key, k.def]), ["debug", false]]) as Values;
 
-type State = { on: boolean; values: Values };
-let state: State = { on: false, values: { ...DEFAULTS } };
+// `open`: the tooltip holding the knobs is pinned open. Turning awesome mode
+// on opens it; it can be closed (and reopened) without turning it off.
+type State = { on: boolean; open: boolean; values: Values };
+let state: State = { on: false, open: false, values: { ...DEFAULTS } };
 const listeners = new Set<() => void>();
 
 export const mclSettings = {
@@ -56,7 +58,12 @@ export const mclSettings = {
   // What the filter runs with: the panel's values while awesome mode is on.
   effective: (): Values => (state.on ? state.values : DEFAULTS),
   setOn(on: boolean) {
-    state = { ...state, on };
+    state = { ...state, on, open: on };
+    listeners.forEach((l) => l());
+  },
+  setOpen(open: boolean) {
+    if (open === state.open) return;
+    state = { ...state, open };
     listeners.forEach((l) => l());
   },
   set(patch: Partial<Values>) {

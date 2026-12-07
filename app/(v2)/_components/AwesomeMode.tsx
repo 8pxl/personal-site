@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { KNOBS, mclSettings } from "./particle-filter/settings";
 
 const useMcl = () => useSyncExternalStore(mclSettings.subscribe, mclSettings.get, mclSettings.get);
@@ -50,35 +50,76 @@ function Switch({
 // how noisy the sensors and odometry really are, and how much the filter
 // trusts each reading. Plus a debug view (debug.ts) and live numbers
 // (written in by ParticleFilter).
-// While it's on, the tooltip stays open with the knobs unfolded at its foot
-// (data-awesome="on", v2.css); turning it off (or Escape) lets it close and
-// puts the filter back to normal. The knobs keep their values for next time.
+// While it's on, the tooltip holds the knobs instead of its explanation
+// (data-awesome="on", v2.css). Turning it on also pins the tooltip open
+// (data-pinned); Escape, "close" or a click elsewhere unpins it without
+// turning awesome mode off. Hovering "where is my cursor?" still shows the
+// knobs, and touching one pins it again. Turning it off puts the filter back
+// to normal; the knobs keep their values for next time.
 // Over the knobs the real cursor shows instead of the estimate's dot (v2.css,
 // ParticleFilter): sliders want a pointer that's where it says it is.
 export function AwesomeSwitch() {
   const { on } = useMcl();
 
-  useEffect(() => {
-    if (!on) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && mclSettings.setOn(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [on]);
-
   return (
-    <Switch on={on} onChange={mclSettings.setOn} inline>
-      awesome mode
-    </Switch>
+    <span data-awesome-switch="">
+      <Switch on={on} onChange={mclSettings.setOn} inline>
+        awesome mode
+      </Switch>
+    </span>
   );
 }
 
 export function AwesomeKnobs() {
-  const { on, values } = useMcl();
+  const { on, open, values } = useMcl();
+  const ref = useRef<HTMLSpanElement>(null);
+  // Closed by hand while the pointer (or focus) is still on the tooltip,
+  // which hover would otherwise keep open: hidden until the pointer leaves
+  // (v2.css).
+  const [dismissed, setDismissed] = useState(false);
+  const close = () => {
+    mclSettings.setOpen(false);
+    setDismissed(true);
+    if (ref.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      mclSettings.setOpen(false);
+      setDismissed(true);
+    };
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!t?.closest("[data-awesome-card], [data-awesome-switch]")) mclSettings.setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!dismissed) return;
+    const group = ref.current?.closest(".group");
+    const onMove = (e: PointerEvent) => {
+      if (!group?.contains(e.target as Node)) setDismissed(false);
+    };
+    window.addEventListener("pointermove", onMove);
+    return () => window.removeEventListener("pointermove", onMove);
+  }, [dismissed]);
 
   return (
     <span
+      ref={ref}
       data-mcl-panel=""
+      data-dismissed={dismissed && !open ? "" : undefined}
       data-awesome={on ? "on" : "off"}
+      data-pinned={open ? "" : undefined}
+      onPointerDown={() => mclSettings.setOpen(true)}
       inert={!on}
       // Unfolds by animating the row's height from 0fr to 1fr.
       className={`grid text-sm transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
@@ -119,13 +160,23 @@ export function AwesomeKnobs() {
               <span id="mcl-readout" className="font-mono text-[11px] text-fg/45 tabular-nums">
                 move the mouse
               </span>
-              <button
-                type="button"
-                onClick={mclSettings.reset}
-                className="shrink-0 text-fg/45 outline-none transition-colors hover:text-fg focus-visible:text-fg"
-              >
-                reset
-              </button>
+              <span className="flex shrink-0 gap-3 text-fg/45">
+                <button
+                  type="button"
+                  onClick={mclSettings.reset}
+                  className="outline-none transition-colors hover:text-fg focus-visible:text-fg"
+                >
+                  reset
+                </button>
+                <button
+                  type="button"
+                  // After the pointerdown that pinned it.
+                  onClick={close}
+                  className="outline-none transition-colors hover:text-fg focus-visible:text-fg"
+                >
+                  close
+                </button>
+              </span>
             </span>
           </span>
         </span>
