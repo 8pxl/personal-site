@@ -16,7 +16,14 @@ export type Scene = {
   fg: string;
   bg: string;
   accent: string;
+  // Set while hunting for the cursor after it came back from outside the
+  // window: where the hunt started, for how long, and the spread rate.
+  search: { x: number; y: number; elapsed: number; rate: number } | null;
+  // The true sensor's beams: where each reading landed and what it hit.
+  beams: { x: number; y: number; hit: Rect | null; valid: boolean }[];
 };
+
+type Rect = { left: number; top: number; right: number; bottom: number };
 
 export type Renderer = {
   name: string;
@@ -312,16 +319,328 @@ const CONTOUR_OUTER = 1.5;
 const CONTOUR_INNER = 6;
 const dotsLayer = new TrailLayer(0.12);
 const dotsThin = new PoissonThin(EVEN_SPACING);
+
+// The searching dots, fading out as the filter gets confident. `place` can
+// move where each dot is drawn (Beads slides them onto the ring).
+function drawSearchDots(
+  ctx: CanvasRenderingContext2D,
+  s: Scene,
+  alpha: number,
+  place?: (x: number, y: number) => [number, number]
+) {
+  const layer = dotsLayer.begin(ctx, s);
+  const mask = dotsThin.update(s);
+  layer.globalAlpha = alpha;
+  if (!place) {
+    drawDots(layer, s, s.fg, 1.2, mask);
+  } else {
+    const sprite = dotSprite(s.fg, 1.2);
+    for (let i = 0; i < s.n; i++) {
+      if (!mask[i]) continue;
+      const [x, y] = place(s.x[i], s.y[i]);
+      layer.drawImage(sprite, x - 1.2, y - 1.2, 2.4, 2.4);
+    }
+  }
+  dotsLayer.end(ctx, s);
+}
+
+// 1. Reference.
 const searchContour: Renderer = {
   name: "Search → Contour",
   lingerMs: 1500,
   draw(ctx, s) {
-    const layer = dotsLayer.begin(ctx, s);
-    layer.globalAlpha = 0.4 * confidenceFade(s);
-    drawDots(layer, s, s.fg, 1.2, dotsThin.update(s));
-    dotsLayer.end(ctx, s);
+    drawSearchDots(ctx, s, 0.4 * confidenceFade(s));
     drawContours(ctx, s, { outer: CONTOUR_OUTER, inner: CONTOUR_INNER }, ringVisibility(s));
   },
 };
 
-export const RENDERERS: Renderer[] = [searchContour];
+// ---- contour chains -------------------------------------------------------------
+// Marching squares emits loose segments; joining them into polylines (by the
+// grid edge each endpoint sits on) allows smooth curves and fills.
+
+type Chain = { pts: number[]; closed: boolean };
+
+function contourChains(level: number): Chain[] {
+  const { cols, rows, shown, cell } = contourField;
+  const h = cell / 2;
+  // Endpoint ids: horizontal grid edges even, vertical odd.
+  const edgeId = (x: number, y: number, e: number) =>
+    e === 0 ? (y * cols + x) * 2 : e === 2 ? ((y + 1) * cols + x) * 2 : e === 3 ? (y * cols + x) * 2 + 1 : (y * cols + x + 1) * 2 + 1;
+  const pos = new Map<number, [number, number]>();
+  const segA: number[] = [], segB: number[] = [];
+  const touching = new Map<number, number[]>();
+  const link = (id: number, seg: number) => {
+    const list = touching.get(id);
+    if (list) list.push(seg);
+    else touching.set(id, [seg]);
+  };
+  for (let y = 0; y < rows - 1; y++) {
+    for (let x = 0; x < cols - 1; x++) {
+      const a = shown[y * cols + x], b = shown[y * cols + x + 1];
+      const c = shown[(y + 1) * cols + x + 1], d = shown[(y + 1) * cols + x];
+      const edges = MS[(a > level ? 8 : 0) | (b > level ? 4 : 0) | (c > level ? 2 : 0) | (d > level ? 1 : 0)];
+      for (let e = 0; e < edges.length; e += 2) {
+        for (const edge of [edges[e], edges[e + 1]]) {
+          const id = edgeId(x, y, edge);
+          if (pos.has(id)) continue;
+          const t = (u: number, v: number) => (level - u) / (v - u || 1e-6);
+          const x0 = x * cell + h, y0 = y * cell + h;
+          pos.set(id,
+            edge === 0 ? [x0 + t(a, b) * cell, y0]
+            : edge === 1 ? [x0 + cell, y0 + t(b, c) * cell]
+            : edge === 2 ? [x0 + t(d, c) * cell, y0 + cell]
+            : [x0, y0 + t(a, d) * cell]);
+        }
+        const seg = segA.length;
+        segA.push(edgeId(x, y, edges[e]));
+        segB.push(edgeId(x, y, edges[e + 1]));
+        link(segA[seg], seg);
+        link(segB[seg], seg);
+      }
+    }
+  }
+  const used = new Uint8Array(segA.length);
+  const next = (id: number) => {
+    for (const seg of touching.get(id) ?? []) {
+      if (used[seg]) continue;
+      used[seg] = 1;
+      return segA[seg] === id ? segB[seg] : segA[seg];
+    }
+    return -1;
+  };
+  const chains: Chain[] = [];
+  for (let seg = 0; seg < segA.length; seg++) {
+    if (used[seg]) continue;
+    used[seg] = 1;
+    const ids = [segA[seg], segB[seg]];
+    for (let id = next(ids[1]); id !== -1; id = next(id)) ids.push(id);
+    const closed = ids[ids.length - 1] === ids[0];
+    if (!closed) for (let id = next(ids[0]); id !== -1; id = next(id)) ids.unshift(id);
+    const pts: number[] = [];
+    for (const id of closed ? ids.slice(0, -1) : ids) pts.push(...pos.get(id)!);
+    chains.push({ pts, closed });
+  }
+  return chains;
+}
+
+// Adds chains to the current path; `smooth` rounds corners with quadratic
+// curves through segment midpoints.
+function traceChains(ctx: CanvasRenderingContext2D, chains: Chain[], smooth: boolean) {
+  for (const { pts, closed } of chains) {
+    const n = pts.length / 2;
+    if (n < 2) continue;
+    if (!smooth) {
+      ctx.moveTo(pts[0], pts[1]);
+      for (let i = 1; i < n; i++) ctx.lineTo(pts[i * 2], pts[i * 2 + 1]);
+      if (closed) ctx.closePath();
+      continue;
+    }
+    const px = (i: number) => pts[((i + n) % n) * 2], py = (i: number) => pts[((i + n) % n) * 2 + 1];
+    if (closed) {
+      ctx.moveTo((px(-1) + px(0)) / 2, (py(-1) + py(0)) / 2);
+      for (let i = 0; i < n; i++) ctx.quadraticCurveTo(px(i), py(i), (px(i) + px(i + 1)) / 2, (py(i) + py(i + 1)) / 2);
+      ctx.closePath();
+    } else {
+      ctx.moveTo(px(0), py(0));
+      for (let i = 1; i < n - 1; i++) ctx.quadraticCurveTo(px(i), py(i), (px(i) + px(i + 1)) / 2, (py(i) + py(i + 1)) / 2);
+      ctx.lineTo(px(n - 1), py(n - 1));
+    }
+  }
+}
+
+function fieldMax() {
+  let max = 0;
+  for (const v of contourField.shown) if (v > max) max = v;
+  return max;
+}
+
+function strokeChains(ctx: CanvasRenderingContext2D, chains: Chain[], color: string, alpha: number, width: number, smooth: boolean) {
+  if (alpha <= 0.01 || chains.length === 0) return;
+  ctx.lineWidth = width;
+  ctx.lineJoin = ctx.lineCap = "round";
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  traceChains(ctx, chains, smooth);
+  ctx.stroke();
+}
+
+// Density levels enclosing the given shares of all particles, densest cells
+// first (highest-density regions). Histogram, not a sort: O(cells).
+const HIST = 512;
+const hist = new Float64Array(HIST);
+function massLevels(shares: number[]) {
+  const { shown } = contourField;
+  const max = fieldMax();
+  if (max <= 0) return shares.map(() => Infinity);
+  hist.fill(0);
+  let total = 0;
+  for (const v of shown) {
+    if (v <= 0) continue;
+    hist[Math.min(HIST - 1, Math.floor((v / max) * HIST))] += v;
+    total += v;
+  }
+  return shares.map((share) => {
+    let acc = 0;
+    for (let b = HIST - 1; b >= 0; b--) {
+      acc += hist[b];
+      if (acc >= share * total) return (b / HIST) * max;
+    }
+    return 0;
+  });
+}
+
+// ---- iterations on Search -> Contour --------------------------------------------
+
+// 2. Probability: rings around the smallest regions holding 90% and 50% of
+//    the particles, instead of fixed densities. Ring size means the same
+//    thing every time: "90% sure it's in here".
+const probability: Renderer = {
+  name: "Probability",
+  lingerMs: 1500,
+  draw(ctx, s) {
+    drawSearchDots(ctx, s, 0.4 * confidenceFade(s));
+    contourField.update(s);
+    const [outer, inner] = massLevels([0.9, 0.5]);
+    const vis = ringVisibility(s);
+    strokeChains(ctx, contourChains(outer), s.fg, 0.35 * vis, 1.25, false);
+    strokeChains(ctx, contourChains(inner), s.fg, 0.8 * vis, 1.25, false);
+  },
+};
+
+// 3. Smooth: the same rings, joined into continuous curves and rounded.
+const smoothRenderer: Renderer = {
+  name: "Smooth",
+  lingerMs: 1500,
+  draw(ctx, s) {
+    drawSearchDots(ctx, s, 0.4 * confidenceFade(s));
+    contourField.update(s);
+    const max = fieldMax(), vis = ringVisibility(s);
+    if (max > CONTOUR_OUTER) strokeChains(ctx, contourChains(CONTOUR_OUTER), s.fg, 0.35 * vis, 1.25, true);
+    if (max > CONTOUR_INNER) strokeChains(ctx, contourChains(CONTOUR_INNER), s.fg, 0.8 * vis, 1.25, true);
+  },
+};
+
+// 4. Topo: four hairline rings, darker toward the centre, like a contour map.
+const TOPO_LEVELS = [1.5, 3, 6, 10];
+const TOPO_ALPHAS = [0.2, 0.35, 0.55, 0.8];
+const topo: Renderer = {
+  name: "Topo",
+  lingerMs: 1500,
+  draw(ctx, s) {
+    drawSearchDots(ctx, s, 0.4 * confidenceFade(s));
+    contourField.update(s);
+    const max = fieldMax(), vis = ringVisibility(s);
+    TOPO_LEVELS.forEach((level, i) => {
+      if (max > level) strokeChains(ctx, contourChains(level), s.fg, TOPO_ALPHAS[i] * vis, 0.75, true);
+    });
+  },
+};
+
+// 5. Search front: while hunting after the cursor comes back, a dashed accent
+//    circle expands from where the hunt began (~2 sigma of the spreading
+//    cloud), and fades once the cursor is found.
+let front = { x: 0, y: 0, r: 0, alpha: 0 };
+const searchFront: Renderer = {
+  name: "Search front",
+  lingerMs: 1500,
+  draw(ctx, s) {
+    searchContour.draw(ctx, s);
+    if (s.search) {
+      front = { x: s.search.x, y: s.search.y, r: 2 * s.search.rate * Math.sqrt(s.search.elapsed), alpha: 1 };
+    } else {
+      front.alpha -= front.alpha * ease(s.dt, 0.3);
+    }
+    if (front.alpha < 0.02) return;
+    ctx.globalAlpha = 0.6 * front.alpha;
+    ctx.strokeStyle = s.accent;
+    ctx.lineWidth = 1.25;
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath();
+    ctx.arc(front.x, front.y, Math.max(4, front.r), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  },
+};
+
+// 6. Accent: the inner ring in the accent colour over a faint accent fill.
+const accentRenderer: Renderer = {
+  name: "Accent",
+  lingerMs: 1500,
+  draw(ctx, s) {
+    drawSearchDots(ctx, s, 0.4 * confidenceFade(s));
+    contourField.update(s);
+    const max = fieldMax(), vis = ringVisibility(s);
+    if (max > CONTOUR_OUTER) strokeChains(ctx, contourChains(CONTOUR_OUTER), s.fg, 0.35 * vis, 1.25, true);
+    if (max > CONTOUR_INNER && vis > 0.01) {
+      const inner = contourChains(CONTOUR_INNER);
+      ctx.globalAlpha = 0.08 * vis;
+      ctx.fillStyle = s.accent;
+      ctx.beginPath();
+      traceChains(ctx, inner.filter((c) => c.closed), true);
+      ctx.fill("evenodd");
+      strokeChains(ctx, inner, s.accent, 0.9 * vis, 1.5, true);
+    }
+  },
+};
+
+// 7. Beads: as the filter grows confident the dots slide onto the outer
+//    ring and stay there, so the outer ring is made of the particles
+//    themselves; the inner ring is still drawn.
+const beads: Renderer = {
+  name: "Beads",
+  lingerMs: 1500,
+  draw(ctx, s) {
+    const fade = confidenceFade(s);
+    contourField.update(s);
+    const max = fieldMax(), vis = ringVisibility(s);
+    const ring = max > CONTOUR_OUTER ? contourChains(CONTOUR_OUTER) : [];
+    const pts = ring.flatMap((c) => c.pts);
+    const pull = pts.length ? smoothstep(0, 1, (1 - fade) * vis) : 0;
+    const place = (x: number, y: number): [number, number] => {
+      if (pull <= 0) return [x, y];
+      let best = Infinity, bx = x, by = y;
+      for (let i = 0; i < pts.length; i += 2) {
+        const d = (pts[i] - x) ** 2 + (pts[i + 1] - y) ** 2;
+        if (d < best) { best = d; bx = pts[i]; by = pts[i + 1]; }
+      }
+      return [x + (bx - x) * pull, y + (by - y) * pull];
+    };
+    drawSearchDots(ctx, s, 0.4 * Math.max(fade, 0.8 * pull), place);
+    if (max > CONTOUR_INNER) strokeChains(ctx, contourChains(CONTOUR_INNER), s.fg, 0.8 * vis, 1.25, true);
+  },
+};
+
+// 8. Sensing: where a beam hits text, that line gets a brief accent wash and
+//    a tick at the hit point, fading over ~0.5s: you can see which text the
+//    filter is using to find you.
+const sensed = new Map<Rect, { x: number; y: number; alpha: number }>();
+const sensing: Renderer = {
+  name: "Sensing",
+  lingerMs: 1500,
+  draw(ctx, s) {
+    searchContour.draw(ctx, s);
+    for (const b of s.beams) {
+      if (b.valid && b.hit) sensed.set(b.hit, { x: b.x, y: b.y, alpha: 1 });
+    }
+    const k = ease(s.dt, 0.5);
+    for (const [rect, h] of sensed) {
+      h.alpha -= h.alpha * k;
+      if (h.alpha < 0.02) {
+        sensed.delete(rect);
+        continue;
+      }
+      ctx.globalAlpha = 0.07 * h.alpha;
+      ctx.fillStyle = s.accent;
+      ctx.fillRect(rect.left - 2, rect.top, rect.right - rect.left + 4, rect.bottom - rect.top);
+      ctx.globalAlpha = 0.9 * h.alpha;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
+};
+
+export const RENDERERS: Renderer[] = [
+  searchContour, probability, smoothRenderer, topo, searchFront, accentRenderer, beads, sensing,
+];

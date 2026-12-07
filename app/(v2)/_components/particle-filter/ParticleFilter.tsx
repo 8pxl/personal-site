@@ -113,6 +113,10 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
     // Lost the cursor (it came back from outside the window): the cloud stays
     // where it was and spreads outward until the readings find it.
     let searching = false;
+    // Where the search started and when, for renderers that show it.
+    let searchX = 0, searchY = 0, searchStart = 0;
+    // Where each true beam reading landed, and the text box it hit (if any).
+    const beams = Array.from({ length: BEAMS }, () => ({ x: 0, y: 0, hit: null as Rect | null, valid: false }));
     let mapDirty = true;
     let lastScroll = NaN;
     let scattered = false;
@@ -148,6 +152,10 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
       rendererRef.current.draw(ctx, {
         vw, vh, dt, n: PARTICLES, x: drawX, y: drawY,
         mean: mcl.mean, cov: mcl.cov, present, fg, bg, accent,
+        search: searching
+          ? { x: searchX, y: searchY, elapsed: (performance.now() - searchStart) / 1000, rate: SEARCH_RATE }
+          : null,
+        beams,
       });
     };
     redrawRef.current = () => {
@@ -227,6 +235,10 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
         for (let b = 0; b < BEAMS; b++) {
           rangeBias[b] = ou(rangeBias[b], RANGE_BIAS, RANGE_BIAS_TAU, dt);
           const t = world.raycast(mouseX, mouseY, BEAM_COS[b], BEAM_SIN[b]);
+          beams[b].x = mouseX + t * BEAM_COS[b];
+          beams[b].y = mouseY + t * BEAM_SIN[b];
+          beams[b].hit = world.lastHit;
+          beams[b].valid = t < MAX_RANGE;
           valid[b] = t < MAX_RANGE ? 1 : 0;
           ranges[b] = Math.max(0, t + rangeBias[b] + gauss() * (RANGE_NOISE + RANGE_NOISE_PER_PX * t));
         }
@@ -248,6 +260,11 @@ export default function ParticleFilter({ renderer }: { renderer: Renderer }) {
         // keep the cloud and search outward from it.
         kidnapped = true;
         searching = everPresent;
+        if (searching) {
+          searchX = mcl.mean.x;
+          searchY = mcl.mean.y;
+          searchStart = performance.now();
+        }
         everPresent = true;
       }
       present = true;

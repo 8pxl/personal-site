@@ -59,7 +59,11 @@ export class World {
   }
 
   // Distance from (x, y) along (c, s) to the first text box or screen edge.
+  // The text box the last raycast stopped at, or null for a screen edge.
+  lastHit: Rect | null = null;
+
   raycast(x: number, y: number, c: number, s: number) {
+    let hit: Rect | null = null;
     let t = Infinity;
     if (c > 0) t = (this.width - x) / c;
     else if (c < 0) t = -x / c;
@@ -72,8 +76,12 @@ export class World {
       const near = Math.max(Math.min(tx1, tx2), Math.min(ty1, ty2));
       const far = Math.min(Math.max(tx1, tx2), Math.max(ty1, ty2));
       // near > 0: starting inside a box (cursor over text) sees out of it.
-      if (far >= near && near > 0 && near < t) t = near;
+      if (far >= near && near > 0 && near < t) {
+        t = near;
+        hit = r;
+      }
     }
+    this.lastHit = hit;
     return t;
   }
 }
