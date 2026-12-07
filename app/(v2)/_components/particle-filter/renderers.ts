@@ -25,6 +25,51 @@ export type Renderer = {
 
 // ---- shared pieces --------------------------------------------------------------
 
+// Density cap: at most `cap` particles drawn per `cell` x `cell` px square.
+// A converged cloud is ~1500 particles stacked in a small area; drawing all of
+// them turns it into a solid blob. Capping draws an even sprinkle instead,
+// while a spread-out cloud (few per cell) is unaffected. The filter itself
+// still uses every particle.
+//
+// Resampling every frame shuffles which particle sits where, so a cell's
+// winner could change each frame and flicker. Particles drawn last frame get
+// first claim on their cell, which keeps the drawn set stable.
+class DensityCap {
+  private counts = new Uint8Array(0);
+  private prev = new Uint8Array(0);
+  mask = new Uint8Array(0);
+
+  constructor(private cell: number, private cap = 1) {}
+
+  update(s: Scene) {
+    const { cell, cap } = this;
+    const cols = Math.ceil(s.vw / cell) + 1, rows = Math.ceil(s.vh / cell) + 1;
+    const cells = cols * rows;
+    if (this.counts.length < cells) this.counts = new Uint8Array(cells);
+    else this.counts.fill(0, 0, cells);
+    if (this.mask.length !== s.n) {
+      this.mask = new Uint8Array(s.n);
+      this.prev = new Uint8Array(s.n);
+    }
+    const { counts, mask, prev } = this;
+    prev.set(mask);
+    mask.fill(0);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < s.n; i++) {
+        if (mask[i] || (pass === 0) !== (prev[i] === 1)) continue;
+        const cx = Math.min(cols - 1, Math.max(0, (s.x[i] / cell) | 0));
+        const cy = Math.min(rows - 1, Math.max(0, (s.y[i] / cell) | 0));
+        const c = cy * cols + cx;
+        if (counts[c] < cap) {
+          counts[c]++;
+          mask[i] = 1;
+        }
+      }
+    }
+    return mask;
+  }
+}
+
 const sprites = new Map<string, HTMLCanvasElement>();
 
 // Round dot pre-rendered at 2x: drawImage per particle (unlike one big path)
@@ -45,10 +90,12 @@ function dotSprite(color: string, radius: number) {
   return c;
 }
 
-function drawDots(ctx: CanvasRenderingContext2D, s: Scene, color: string, radius: number, stride = 1) {
+function drawDots(ctx: CanvasRenderingContext2D, s: Scene, color: string, radius: number, mask: Uint8Array) {
   const sprite = dotSprite(color, radius);
   const size = radius * 2;
-  for (let i = 0; i < s.n; i += stride) ctx.drawImage(sprite, s.x[i] - radius, s.y[i] - radius, size, size);
+  for (let i = 0; i < s.n; i++) {
+    if (mask[i]) ctx.drawImage(sprite, s.x[i] - radius, s.y[i] - radius, size, size);
+  }
 }
 
 function estimateDot(ctx: CanvasRenderingContext2D, s: Scene, radius: number) {
@@ -65,9 +112,10 @@ let cursorPath: Path2D | null = null;
 const cursor = () =>
   (cursorPath ??= new Path2D("M0 0 L0 15.5 L4.2 11.6 L7 18 L9.6 16.9 L6.9 10.7 L12 10.7 Z"));
 
-function drawCursors(ctx: CanvasRenderingContext2D, s: Scene, stride: number) {
+function drawCursors(ctx: CanvasRenderingContext2D, s: Scene, mask: Uint8Array) {
   const path = cursor();
-  for (let i = 0; i < s.n; i += stride) {
+  for (let i = 0; i < s.n; i++) {
+    if (!mask[i]) continue;
     ctx.translate(s.x[i], s.y[i]);
     ctx.fill(path);
     ctx.translate(-s.x[i], -s.y[i]);
@@ -133,10 +181,11 @@ class TrailLayer {
 
   // Line segments from each particle's previous position to its current one:
   // continuous streaks even when dots move several px per frame.
-  segments(ctx: CanvasRenderingContext2D, s: Scene, stride: number) {
+  segments(ctx: CanvasRenderingContext2D, s: Scene, mask: Uint8Array) {
     const { prevX, prevY } = this;
     ctx.beginPath();
-    for (let i = 0; i < s.n; i += stride) {
+    for (let i = 0; i < s.n; i++) {
+      if (!mask[i]) continue;
       // Skip particles at rest: a zero-length segment with round caps would
       // stamp a dot every frame and never fade.
       if (Math.abs(s.x[i] - prevX[i]) + Math.abs(s.y[i] - prevY[i]) < 0.05) continue;
@@ -159,13 +208,14 @@ class TrailLayer {
 
 // 1. The original: faint dots fading into short dotted trails.
 const trailsLayer = new TrailLayer(0.12);
+const trailsCap = new DensityCap(6);
 const trails: Renderer = {
   name: "Trails",
   lingerMs: 700,
   draw(ctx, s) {
     const layer = trailsLayer.begin(ctx, s);
     layer.globalAlpha = 0.35;
-    drawDots(layer, s, s.fg, 1.2, 2);
+    drawDots(layer, s, s.fg, 1.2, trailsCap.update(s));
     trailsLayer.end(ctx, s);
     estimateDot(ctx, s, 3);
   },
@@ -173,6 +223,7 @@ const trails: Renderer = {
 
 // 2. Fewer particles, long accent tails, crisp dark heads.
 const cometsLayer = new TrailLayer(0.3);
+const cometsCap = new DensityCap(12);
 const comets: Renderer = {
   name: "Comets",
   lingerMs: 1600,
@@ -182,16 +233,18 @@ const comets: Renderer = {
     layer.strokeStyle = s.accent;
     layer.lineWidth = 1.25;
     layer.lineCap = "round";
-    cometsLayer.segments(layer, s, 5);
+    const cometMask = cometsCap.update(s);
+    cometsLayer.segments(layer, s, cometMask);
     cometsLayer.end(ctx, s);
     ctx.globalAlpha = 0.9;
-    drawDots(ctx, s, s.fg, 1.4, 5);
+    drawDots(ctx, s, s.fg, 1.4, cometMask);
     estimateDot(ctx, s, 3);
   },
 };
 
 // 3. No dots: every particle draws a thin continuous thread as it moves.
 const silkLayer = new TrailLayer(0.22);
+const silkCap = new DensityCap(5);
 const silk: Renderer = {
   name: "Silk",
   lingerMs: 1300,
@@ -201,15 +254,17 @@ const silk: Renderer = {
     layer.strokeStyle = s.fg;
     layer.lineWidth = 0.75;
     layer.lineCap = "round";
-    silkLayer.segments(layer, s, 1);
+    silkLayer.segments(layer, s, silkCap.update(s));
     silkLayer.end(ctx, s);
     estimateDot(ctx, s, 2.5);
   },
 };
 
 // 4. Ghost cursors that smear into motion blur as they move.
-const GHOST_STRIDE = 30; // 1500 / 30 = 50 ghosts
+// One ghost per cursor-sized cell, so a converged cloud doesn't pile up.
+const GHOST_CELL = 22;
 const smearLayer = new TrailLayer(0.1);
+const smearCap = new DensityCap(GHOST_CELL);
 const ghostSmear: Renderer = {
   name: "Ghost smear",
   lingerMs: 600,
@@ -217,7 +272,7 @@ const ghostSmear: Renderer = {
     const layer = smearLayer.begin(ctx, s);
     layer.globalAlpha = 0.1;
     layer.fillStyle = s.fg;
-    drawCursors(layer, s, GHOST_STRIDE);
+    drawCursors(layer, s, smearCap.update(s));
     smearLayer.end(ctx, s);
     estimateCursor(ctx, s);
   },
@@ -225,17 +280,19 @@ const ghostSmear: Renderer = {
 
 // 5. Crisp faint ghost cursors riding a wake of dotted particle trails.
 const wakeLayer = new TrailLayer(0.15);
+const wakeDotCap = new DensityCap(6);
+const wakeGhostCap = new DensityCap(GHOST_CELL);
 const ghostWake: Renderer = {
   name: "Ghost wake",
   lingerMs: 900,
   draw(ctx, s) {
     const layer = wakeLayer.begin(ctx, s);
     layer.globalAlpha = 0.25;
-    drawDots(layer, s, s.fg, 1, 2);
+    drawDots(layer, s, s.fg, 1, wakeDotCap.update(s));
     wakeLayer.end(ctx, s);
     ctx.globalAlpha = 0.14;
     ctx.fillStyle = s.fg;
-    drawCursors(ctx, s, GHOST_STRIDE);
+    drawCursors(ctx, s, wakeGhostCap.update(s));
     estimateCursor(ctx, s);
   },
 };
