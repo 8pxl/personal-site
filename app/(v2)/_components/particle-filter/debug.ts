@@ -3,7 +3,6 @@
 // scaled for devicePixelRatio), on top of the cloud and under the dot.
 //   - the map: every box the beams can hit, marked with corner brackets;
 //   - the particles themselves, every one, as fine points;
-//   - the estimate's 2-sigma uncertainty ellipse and its axes;
 //   - what the estimate would read if it were right: the beams cast from the
 //     dot, dashed, ending in a small cross;
 //   - the real readings: glowing beams from the real cursor, a diamond where
@@ -104,32 +103,7 @@ export function drawDebug(ctx: CanvasRenderingContext2D, s: DebugScene) {
     ctx.stroke();
   }
 
-  // 2-sigma uncertainty ellipse, from the covariance's eigenvectors.
-  const { xx, yy, xy } = s.cov;
-  const half = (xx + yy) / 2;
-  const disc = Math.sqrt(Math.max(0, half * half - (xx * yy - xy * xy)));
-  const r1 = 2 * Math.sqrt(Math.max(0, half + disc));
-  const r2 = 2 * Math.sqrt(Math.max(0, half - disc));
-  const angle = 0.5 * Math.atan2(2 * xy, xx - yy);
-  if (r1 > 1) {
-    ctx.globalAlpha = 0.06;
-    ctx.beginPath();
-    ctx.ellipse(est.x, est.y, r1, Math.max(r2, 0.5), angle, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 0.7;
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.setLineDash([1, 3]);
-    ctx.globalAlpha = 0.45;
-    ctx.beginPath();
-    const ca = Math.cos(angle), sa = Math.sin(angle);
-    ctx.moveTo(est.x - ca * r1, est.y - sa * r1);
-    ctx.lineTo(est.x + ca * r1, est.y + sa * r1);
-    ctx.moveTo(est.x + sa * r2, est.y - ca * r2);
-    ctx.lineTo(est.x - sa * r2, est.y + ca * r2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
+  const { xx, yy } = s.cov;
 
   // Expected beams from the estimate, and where each disagrees with its
   // reading.
