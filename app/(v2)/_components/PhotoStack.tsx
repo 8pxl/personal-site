@@ -18,9 +18,11 @@ import { useEffect, useRef } from "react";
 // no throw, fan or overshoot; prints settle in ~150ms.
 
 const PHOTOS = [
-  { src: "/assets/about1.jpeg", alt: "Keijay taking a photo on a plane", position: "50% 50%" },
+  // Landscape prints; the two portrait photos are cropped top and bottom,
+  // focused on the face.
+  { src: "/assets/about1.jpeg", alt: "Keijay taking a photo on a plane", position: "50% 42%" },
   { src: "/assets/aboutv2.jpeg", alt: "Keijay in sunglasses by a waterfall", position: "38% 50%" },
-  { src: "/assets/about3.jpeg", alt: "Keijay sitting on a train", position: "50% 50%" },
+  { src: "/assets/about3.jpeg", alt: "Keijay sitting on a train", position: "50% 30%" },
 ];
 
 type Pose = { x: number; y: number; rotation: number; scale: number };
@@ -198,7 +200,7 @@ export default function PhotoStack() {
         }}
         // The drag owns the pointer over the pile (no native scroll or image
         // drag fighting it).
-        className="relative aspect-[3/4] w-56 cursor-grab touch-none outline-none select-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-8 focus-visible:ring-offset-bg"
+        className="relative aspect-[4/3] w-72 cursor-grab touch-none outline-none select-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-8 focus-visible:ring-offset-bg"
       >
         {PHOTOS.map((p, i) => (
           <div
@@ -211,7 +213,7 @@ export default function PhotoStack() {
                 src={p.src}
                 alt={p.alt}
                 fill
-                sizes="224px"
+                sizes="288px"
                 draggable={false}
                 className="object-cover"
                 style={{ objectPosition: p.position }}
