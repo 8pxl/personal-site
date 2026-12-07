@@ -51,10 +51,8 @@ html:has(.v2) body {
    can hover): the dot it draws at its estimate stands in for it. Clicks
    still go to the real pointer. */
 @media (hover: hover) and (pointer: fine) {
-  /* Only once the filter is running (it starts ~1s after load); until then
-     the real cursor shows. */
-  html:has(.v2[data-filter-ready]),
-  html:has(.v2[data-filter-ready]) * {
+  html:has(.v2),
+  html:has(.v2) * {
     cursor: none !important;
   }
 }

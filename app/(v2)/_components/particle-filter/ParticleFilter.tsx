@@ -78,7 +78,6 @@ function collectObstacles(root: Element | null): { all: Rect[]; text: Rect[] } {
 // Starts this long after load, at the next idle moment (or 0.5s later at
 // most). Its first getContext() sets up a GPU-backed full-screen canvas,
 // which blocks the main thread; at load that froze the intro animations.
-// Until it starts the real cursor shows (see data-filter-ready in v2.css).
 const START_DELAY = 1000; // ms
 
 // Live particle filter tracking the mouse: a fixed canvas over the page.
@@ -116,11 +115,6 @@ export default function ParticleFilter() {
     };
     window.addEventListener("v2-theme", onTheme);
     const root = document.getElementById("smooth-content");
-    // The real cursor hides (data-filter-ready, v2.css) on the first move
-    // after the filter starts, when there's a dot to stand in for it; not
-    // straight away, or a mouse sitting still would lose its cursor.
-    const v2 = canvas.closest(".v2");
-    let handedOver = false;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const world = new World();
@@ -357,10 +351,6 @@ export default function ParticleFilter() {
     };
 
     const onMove = (e: PointerEvent) => {
-      if (!handedOver) {
-        handedOver = true;
-        v2?.setAttribute("data-filter-ready", "");
-      }
       mouseX = e.clientX;
       mouseY = e.clientY;
       overClickable = !!(e.target as Element | null)?.closest?.(CLICKABLE);
@@ -425,7 +415,6 @@ export default function ParticleFilter() {
     gsap.ticker.add(tick);
 
     return () => {
-      v2?.removeAttribute("data-filter-ready");
       gsap.ticker.remove(tick);
       window.removeEventListener("v2-theme", onTheme);
       ro.disconnect();
