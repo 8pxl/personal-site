@@ -18,19 +18,19 @@ export type Scene = {
 
 export type Renderer = {
   name: string;
-  // Keep drawing this long after the cloud settles (for fading trails).
+  // Keep drawing this long after the cloud settles, so trails finish fading.
   lingerMs?: number;
   draw(ctx: CanvasRenderingContext2D, s: Scene): void;
 };
 
-// ---- sprites --------------------------------------------------------------------
-// Pre-rendered at 2x so drawImage stays crisp on retina; drawImage per particle
-// (unlike one big path) lets overlapping dots build up density.
+// ---- shared pieces --------------------------------------------------------------
 
 const sprites = new Map<string, HTMLCanvasElement>();
 
+// Round dot pre-rendered at 2x: drawImage per particle (unlike one big path)
+// lets overlapping dots build up density.
 function dotSprite(color: string, radius: number) {
-  const key = `dot:${color}:${radius}`;
+  const key = `${color}:${radius}`;
   let c = sprites.get(key);
   if (!c) {
     c = document.createElement("canvas");
@@ -45,27 +45,10 @@ function dotSprite(color: string, radius: number) {
   return c;
 }
 
-function glowSprite(color: string, radius: number) {
-  const key = `glow:${color}:${radius}`;
-  let c = sprites.get(key);
-  if (!c) {
-    c = document.createElement("canvas");
-    c.width = c.height = Math.ceil(radius * 4);
-    const g = c.getContext("2d")!;
-    const r = c.width / 2;
-    const grad = g.createRadialGradient(r, r, 0, r, r, r);
-    grad.addColorStop(0, color);
-    grad.addColorStop(1, "transparent");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, c.width, c.height);
-    sprites.set(key, c);
-  }
-  return c;
-}
-
-function drawSprites(ctx: CanvasRenderingContext2D, s: Scene, sprite: HTMLCanvasElement, size: number, stride = 1) {
-  const h = size / 2;
-  for (let i = 0; i < s.n; i += stride) ctx.drawImage(sprite, s.x[i] - h, s.y[i] - h, size, size);
+function drawDots(ctx: CanvasRenderingContext2D, s: Scene, color: string, radius: number, stride = 1) {
+  const sprite = dotSprite(color, radius);
+  const size = radius * 2;
+  for (let i = 0; i < s.n; i += stride) ctx.drawImage(sprite, s.x[i] - radius, s.y[i] - radius, size, size);
 }
 
 function estimateDot(ctx: CanvasRenderingContext2D, s: Scene, radius: number) {
@@ -82,106 +65,179 @@ let cursorPath: Path2D | null = null;
 const cursor = () =>
   (cursorPath ??= new Path2D("M0 0 L0 15.5 L4.2 11.6 L7 18 L9.6 16.9 L6.9 10.7 L12 10.7 Z"));
 
+function drawCursors(ctx: CanvasRenderingContext2D, s: Scene, stride: number) {
+  const path = cursor();
+  for (let i = 0; i < s.n; i += stride) {
+    ctx.translate(s.x[i], s.y[i]);
+    ctx.fill(path);
+    ctx.translate(-s.x[i], -s.y[i]);
+  }
+}
+
+function estimateCursor(ctx: CanvasRenderingContext2D, s: Scene) {
+  if (!s.present) return;
+  const path = cursor();
+  ctx.globalAlpha = 1;
+  ctx.translate(s.mean.x, s.mean.y);
+  ctx.fillStyle = s.bg;
+  ctx.fill(path);
+  ctx.strokeStyle = s.accent;
+  ctx.lineWidth = 1.25;
+  ctx.lineJoin = "round";
+  ctx.stroke(path);
+  ctx.translate(-s.mean.x, -s.mean.y);
+}
+
+// An offscreen layer that fades toward transparent each frame: whatever is
+// drawn into it becomes a trail. The main canvas is cleared every frame, the
+// layer composited in, and crisp "heads" drawn on top, so tails and heads can
+// look different.
+class TrailLayer {
+  private canvas: HTMLCanvasElement | null = null;
+  ctx: CanvasRenderingContext2D | null = null;
+  private lastDraw = 0;
+  // Each particle's previous drawn position, for drawing segments.
+  prevX = new Float32Array(0);
+  prevY = new Float32Array(0);
+
+  constructor(private tau: number) {}
+
+  // Returns the layer's context, faded by this frame's dt. Starts fresh after
+  // a pause (e.g. switching to this renderer) so no stale trails reappear.
+  begin(main: CanvasRenderingContext2D, s: Scene) {
+    const now = performance.now();
+    const stale = now - this.lastDraw > 500;
+    this.lastDraw = now;
+    const { width, height } = main.canvas;
+    if (!this.canvas || this.canvas.width !== width || this.canvas.height !== height) {
+      this.canvas = document.createElement("canvas");
+      this.canvas.width = width;
+      this.canvas.height = height;
+      this.ctx = this.canvas.getContext("2d")!;
+    }
+    const ctx = this.ctx!;
+    ctx.setTransform(main.getTransform());
+    if (stale || this.prevX.length !== s.n) {
+      ctx.clearRect(0, 0, s.vw, s.vh);
+      this.prevX = new Float32Array(s.x);
+      this.prevY = new Float32Array(s.y);
+    } else {
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.globalAlpha = 1 - Math.exp(-s.dt / this.tau);
+      ctx.fillRect(0, 0, s.vw, s.vh);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    ctx.globalAlpha = 1;
+    return ctx;
+  }
+
+  // Line segments from each particle's previous position to its current one:
+  // continuous streaks even when dots move several px per frame.
+  segments(ctx: CanvasRenderingContext2D, s: Scene, stride: number) {
+    const { prevX, prevY } = this;
+    ctx.beginPath();
+    for (let i = 0; i < s.n; i += stride) {
+      // Skip particles at rest: a zero-length segment with round caps would
+      // stamp a dot every frame and never fade.
+      if (Math.abs(s.x[i] - prevX[i]) + Math.abs(s.y[i] - prevY[i]) < 0.05) continue;
+      ctx.moveTo(prevX[i], prevY[i]);
+      ctx.lineTo(s.x[i], s.y[i]);
+    }
+    ctx.stroke();
+  }
+
+  end(main: CanvasRenderingContext2D, s: Scene) {
+    this.prevX.set(s.x);
+    this.prevY.set(s.y);
+    main.clearRect(0, 0, s.vw, s.vh);
+    main.globalAlpha = 1;
+    main.drawImage(this.canvas!, 0, 0, s.vw, s.vh);
+  }
+}
+
 // ---- renderers ------------------------------------------------------------------
 
-// 1. What's there now: square dots in one fill, 2-sigma ellipse + crosshair.
-const squares: Renderer = {
-  name: "Squares",
-  draw(ctx, s) {
-    ctx.clearRect(0, 0, s.vw, s.vh);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = s.fg;
-    ctx.beginPath();
-    for (let i = 0; i < s.n; i++) ctx.rect(s.x[i] - 1.5, s.y[i] - 1.5, 3, 3);
-    ctx.fill();
-    if (!s.present) return;
-    const { mean, cov } = s;
-    const tr = cov.xx + cov.yy;
-    const disc = Math.sqrt(Math.max(0, ((cov.xx - cov.yy) / 2) ** 2 + cov.xy ** 2));
-    const l1 = tr / 2 + disc, l2 = Math.max(0, tr / 2 - disc);
-    const angle = 0.5 * Math.atan2(2 * cov.xy, cov.xx - cov.yy);
-    ctx.strokeStyle = s.accent;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(mean.x, mean.y, Math.max(2, 2 * Math.sqrt(l1)), Math.max(2, 2 * Math.sqrt(l2)), angle, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(mean.x - 6, mean.y);
-    ctx.lineTo(mean.x + 6, mean.y);
-    ctx.moveTo(mean.x, mean.y - 6);
-    ctx.lineTo(mean.x, mean.y + 6);
-    ctx.stroke();
-  },
-};
-
-// 2. Round, faint dots that build up where they overlap: the cluster reads
-//    as a soft gradient of density instead of a solid blob.
-const dust: Renderer = {
-  name: "Dust",
-  draw(ctx, s) {
-    ctx.clearRect(0, 0, s.vw, s.vh);
-    ctx.globalAlpha = 0.16;
-    drawSprites(ctx, s, dotSprite(s.fg, 1.6), 3.2);
-    estimateDot(ctx, s, 3);
-  },
-};
-
-// 3. A sparse crowd of faint cursors trailing behind the real one, each a
-//    guess at where it is; the best guess is outlined in accent.
-const GHOSTS = 70;
-const ghosts: Renderer = {
-  name: "Ghosts",
-  draw(ctx, s) {
-    ctx.clearRect(0, 0, s.vw, s.vh);
-    const path = cursor();
-    const stride = Math.max(1, Math.floor(s.n / GHOSTS));
-    ctx.globalAlpha = 0.12;
-    ctx.fillStyle = s.fg;
-    for (let i = 0; i < s.n; i += stride) {
-      ctx.translate(s.x[i], s.y[i]);
-      ctx.fill(path);
-      ctx.translate(-s.x[i], -s.y[i]);
-    }
-    if (!s.present) return;
-    ctx.globalAlpha = 1;
-    ctx.translate(s.mean.x, s.mean.y);
-    ctx.fillStyle = s.bg;
-    ctx.fill(path);
-    ctx.strokeStyle = s.accent;
-    ctx.lineWidth = 1.25;
-    ctx.lineJoin = "round";
-    ctx.stroke(path);
-    ctx.translate(-s.mean.x, -s.mean.y);
-  },
-};
-
-// 4. No individual points: the belief as a soft accent glow, dense where
-//    the filter is confident, diffuse where it isn't.
-const glow: Renderer = {
-  name: "Glow",
-  draw(ctx, s) {
-    ctx.clearRect(0, 0, s.vw, s.vh);
-    ctx.globalAlpha = 0.03;
-    drawSprites(ctx, s, glowSprite(s.accent, 18), 36, 2);
-  },
-};
-
-// 5. Dots leave short fading streaks as they move: the cloud's motion is
-//    the picture. Stops redrawing once the streaks have faded.
-const TRAIL_TAU = 0.12; // s for a streak to fade to ~37%
+// 1. The original: faint dots fading into short dotted trails.
+const trailsLayer = new TrailLayer(0.12);
 const trails: Renderer = {
   name: "Trails",
   lingerMs: 700,
   draw(ctx, s) {
-    // Fade what's there instead of clearing it.
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.globalAlpha = 1 - Math.exp(-s.dt / TRAIL_TAU);
-    ctx.fillRect(0, 0, s.vw, s.vh);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = 0.35;
-    drawSprites(ctx, s, dotSprite(s.fg, 1.2), 2.4, 2);
+    const layer = trailsLayer.begin(ctx, s);
+    layer.globalAlpha = 0.35;
+    drawDots(layer, s, s.fg, 1.2, 2);
+    trailsLayer.end(ctx, s);
     estimateDot(ctx, s, 3);
   },
 };
 
-export const RENDERERS: Renderer[] = [squares, dust, ghosts, glow, trails];
+// 2. Fewer particles, long accent tails, crisp dark heads.
+const cometsLayer = new TrailLayer(0.3);
+const comets: Renderer = {
+  name: "Comets",
+  lingerMs: 1600,
+  draw(ctx, s) {
+    const layer = cometsLayer.begin(ctx, s);
+    layer.globalAlpha = 0.5;
+    layer.strokeStyle = s.accent;
+    layer.lineWidth = 1.25;
+    layer.lineCap = "round";
+    cometsLayer.segments(layer, s, 5);
+    cometsLayer.end(ctx, s);
+    ctx.globalAlpha = 0.9;
+    drawDots(ctx, s, s.fg, 1.4, 5);
+    estimateDot(ctx, s, 3);
+  },
+};
+
+// 3. No dots: every particle draws a thin continuous thread as it moves.
+const silkLayer = new TrailLayer(0.22);
+const silk: Renderer = {
+  name: "Silk",
+  lingerMs: 1300,
+  draw(ctx, s) {
+    const layer = silkLayer.begin(ctx, s);
+    layer.globalAlpha = 0.22;
+    layer.strokeStyle = s.fg;
+    layer.lineWidth = 0.75;
+    layer.lineCap = "round";
+    silkLayer.segments(layer, s, 1);
+    silkLayer.end(ctx, s);
+    estimateDot(ctx, s, 2.5);
+  },
+};
+
+// 4. Ghost cursors that smear into motion blur as they move.
+const GHOST_STRIDE = 30; // 1500 / 30 = 50 ghosts
+const smearLayer = new TrailLayer(0.1);
+const ghostSmear: Renderer = {
+  name: "Ghost smear",
+  lingerMs: 600,
+  draw(ctx, s) {
+    const layer = smearLayer.begin(ctx, s);
+    layer.globalAlpha = 0.1;
+    layer.fillStyle = s.fg;
+    drawCursors(layer, s, GHOST_STRIDE);
+    smearLayer.end(ctx, s);
+    estimateCursor(ctx, s);
+  },
+};
+
+// 5. Crisp faint ghost cursors riding a wake of dotted particle trails.
+const wakeLayer = new TrailLayer(0.15);
+const ghostWake: Renderer = {
+  name: "Ghost wake",
+  lingerMs: 900,
+  draw(ctx, s) {
+    const layer = wakeLayer.begin(ctx, s);
+    layer.globalAlpha = 0.25;
+    drawDots(layer, s, s.fg, 1, 2);
+    wakeLayer.end(ctx, s);
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = s.fg;
+    drawCursors(ctx, s, GHOST_STRIDE);
+    estimateCursor(ctx, s);
+  },
+};
+
+export const RENDERERS: Renderer[] = [trails, comets, silk, ghostSmear, ghostWake];
