@@ -45,8 +45,9 @@ export const mclSettings = {
   get: () => state,
   // What the filter runs with: the panel's values while awesome mode is on.
   effective: (): Values => (state.on ? state.values : DEFAULTS),
+  // Turning it on also turns the debug view on (it can be switched off).
   setOn(on: boolean) {
-    state = { ...state, on, open: on };
+    state = { ...state, on, open: on, values: on ? { ...state.values, debug: true } : state.values };
     listeners.forEach((l) => l());
   },
   setOpen(open: boolean) {
