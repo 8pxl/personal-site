@@ -170,11 +170,11 @@ const TEMPER = 0.03;
 // fades would visibly widen the cloud until a delayed resample snapped it
 // back (a sawtooth at steady speeds). Resampling each step keeps the drawn
 // cloud equal to the belief.
-// Roughening after resampling (Gordon, Salmond & Smith 1993): jitter each
-// state dimension by K * spread * N^(-1/d), d = 4 (x, y, vx, vy). Spread is
-// the standard deviation rather than the paper's max - min, so a few stray
-// particles far from the cloud don't blow up the jitter.
-const ROUGHEN_K = 0.5;
+// No roughening (Gordon et al.'s post-resample jitter): resampling happens
+// every step, and jitter proportional to the cloud's own width compounds,
+// ~+20%/s when the short-range sensors aren't pinning it, so the cloud ran
+// away from the cursor. Each particle's own process noise already keeps the
+// copies apart.
 // No continuous random-particle injection (augmented MCL): its likelihood
 // trigger also fires on fast moves and odometry drift, spraying particles
 // across the screen. The one real "kidnapping", the cursor leaving and
@@ -290,7 +290,7 @@ export class Mcl {
     for (let i = 0; i < n; i++) w[i] /= sum;
 
     this.estimate();
-    this.resample(world);
+    this.resample();
   }
 
   // Weighted mean and covariance of the cloud.
@@ -315,8 +315,8 @@ export class Mcl {
     this.cov.xy = sxy;
   }
 
-  // Low-variance (systematic) resampling, O(n), then roughening.
-  private resample(world: World) {
+  // Low-variance (systematic) resampling, O(n).
+  private resample() {
     const { x, y, vx, vy, w, n, nx, ny, nvx, nvy } = this;
     const step = 1 / n;
     let u = rand() * step, c = w[0], j = 0;
@@ -327,28 +327,6 @@ export class Mcl {
       nvx[i] = vx[j];
       nvy[i] = vy[j];
       u += step;
-    }
-
-    // Roughening: copies of one particle would otherwise sit exactly on top
-    // of each other until process noise separates them.
-    let mx = 0, my = 0, mvx = 0, mvy = 0;
-    for (let i = 0; i < n; i++) {
-      mx += nx[i]; my += ny[i]; mvx += nvx[i]; mvy += nvy[i];
-    }
-    mx /= n; my /= n; mvx /= n; mvy /= n;
-    let sx = 0, sy = 0, svx = 0, svy = 0;
-    for (let i = 0; i < n; i++) {
-      sx += (nx[i] - mx) ** 2; sy += (ny[i] - my) ** 2;
-      svx += (nvx[i] - mvx) ** 2; svy += (nvy[i] - mvy) ** 2;
-    }
-    const k = ROUGHEN_K * Math.pow(n, -1 / 4);
-    sx = k * Math.sqrt(sx / n); sy = k * Math.sqrt(sy / n);
-    svx = k * Math.sqrt(svx / n); svy = k * Math.sqrt(svy / n);
-    for (let i = 0; i < n; i++) {
-      nx[i] = Math.min(world.width - 1, Math.max(0, nx[i] + gauss() * sx));
-      ny[i] = Math.min(world.height - 1, Math.max(0, ny[i] + gauss() * sy));
-      nvx[i] += gauss() * svx;
-      nvy[i] += gauss() * svy;
     }
 
     this.x = nx; this.nx = x;
