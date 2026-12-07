@@ -5,10 +5,8 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 
-// The "work" heading and divider, scrubbed in by scroll like v1: the heading
-// fades up out of a slight blur, then the divider draws out from the left.
-// The divider grows with scaleX rather than v1's width, so it stays on the
-// compositor instead of re-laying out every frame. Off with reduced motion.
+// The "things" heading, scrubbed in by scroll like v1: it fades up out of a
+// slight blur. Off with reduced motion.
 export default function WorkHeader() {
   const scope = useRef<HTMLDivElement>(null);
 
@@ -27,12 +25,6 @@ export default function WorkHeader() {
           ...(cheap ? {} : { filter: "blur(3px)" }),
           ease: "none",
         });
-        gsap.from("hr", {
-          scrollTrigger: { trigger: "hr", start: "top 85%", end: "+=420", scrub: true, invalidateOnRefresh: true },
-          scaleX: 0,
-          transformOrigin: "left center",
-          ease: "power2.out",
-        });
       });
       return () => mm.revert();
     },
@@ -41,10 +33,9 @@ export default function WorkHeader() {
 
   return (
     <div ref={scope}>
-      <h2 id="work" className="text-2xl font-medium tracking-tight md:text-3xl">
-        work
+      <h2 id="work" className="mb-6 text-2xl font-medium tracking-tight md:text-3xl">
+        things
       </h2>
-      <hr className="v2-divider mt-4 mb-20 border-fg/15" />
     </div>
   );
 }
