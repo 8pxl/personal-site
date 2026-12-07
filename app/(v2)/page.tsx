@@ -37,6 +37,9 @@ export default function Home() {
               icon="/links/gatech-icon.png"
               iconScale={0.92}
               preview="/links/gatech-preview.jpg"
+              name="Georgia Tech"
+              domain="gatech.edu"
+              description="A public research university in Atlanta, known for engineering and computing."
             >
               georgia tech
             </PreviewLink>
@@ -47,6 +50,9 @@ export default function Home() {
               iconBg="#1A1A1F"
               iconScale={0.62}
               preview="/links/respan-preview.jpg"
+              name="Respan"
+              domain="respan.ai"
+              description="Observability for AI agents: route, monitor, and evaluate every agent run."
             >
               respan
             </PreviewLink>{" "}

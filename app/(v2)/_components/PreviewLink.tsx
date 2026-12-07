@@ -10,55 +10,82 @@ type Props = {
   // different shapes (a wide "GT", a square bracket) come out the same
   // height: aim for the mark itself at ~56% of the badge.
   iconScale?: number;
-  // A preview of the site, shown in a card on hover / keyboard focus.
+  // Hover card: a preview image of the site, its name, domain and a line
+  // about it.
   preview: string;
+  name: string;
+  domain: string;
+  description: string;
   children: React.ReactNode;
 };
 
-// Inline link with the site's favicon and a hover preview card. The card
-// waits 100ms before appearing (so a cursor passing over doesn't flash it)
-// and leaves instantly; it grows from 96% out of the link's corner with a
-// strong ease-out. Reduced motion: fade only. Tailwind's hover variant only
-// applies on devices that can actually hover.
-export default function PreviewLink({ href, icon, iconBg = "#fff", iconScale = 0.7, preview, children }: Props) {
+// The favicon in a small rounded badge, sized in em so it follows the text.
+// An inline-block that clips its contents, so its baseline is exactly its
+// bottom edge (a flex box would take it from the image instead); it drops
+// 0.22em below the text baseline, centring its 1.15em on the line.
+function Badge({ icon, iconBg, iconScale }: { icon: string; iconBg: string; iconScale: number }) {
   // An <img> keeps its natural size unless sized explicitly (insets alone
   // don't stretch it), so position and size are both set.
-  const iconBox = {
+  const box = {
     left: `${((1 - iconScale) / 2) * 100}%`,
     top: `${((1 - iconScale) / 2) * 100}%`,
     width: `${iconScale * 100}%`,
     height: `${iconScale * 100}%`,
   };
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="group relative inline-block text-fg outline-none"
+    <span
+      className="relative inline-block size-[1.15em] shrink-0 overflow-hidden rounded-[0.3em] border border-fg/10 align-[-0.22em]"
+      style={{ background: iconBg }}
     >
-      {/* The label keeps the paragraph's baseline. The badge is an
-          inline-block that clips its contents, so its baseline is exactly its
-          bottom edge (a flex box would take it from the image instead); it
-          drops 0.22em below the text baseline, centring its 1.15em on the
-          line. A real space follows it, so the gaps either side match. */}
-      <span
-        className="relative inline-block size-[1.15em] overflow-hidden rounded-[0.3em] border border-fg/10 align-[-0.22em]"
-        style={{ background: iconBg }}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element -- tiny favicon; next/image adds nothing here */}
-        <img src={icon} alt="" className="absolute object-contain" style={iconBox} />
-      </span>{" "}
+      {/* eslint-disable-next-line @next/next/no-img-element -- tiny favicon; next/image adds nothing here */}
+      <img src={icon} alt="" className="absolute object-contain" style={box} />
+    </span>
+  );
+}
+
+// Inline link with the site's favicon and a hover card: a bordered card with
+// the preview inset in it, the site's badge, name and domain, and a line
+// about it. The card waits 100ms before appearing (so a cursor passing over
+// doesn't flash it), grows from 96% out of the link's corner with a strong
+// ease-out, and closes without the delay. Reduced motion: fade only.
+// Tailwind's hover variant only applies on devices that can actually hover.
+export default function PreviewLink({
+  href,
+  icon,
+  iconBg = "#fff",
+  iconScale = 0.7,
+  preview,
+  name,
+  domain,
+  description,
+  children,
+}: Props) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="group relative inline-block text-fg outline-none">
+      <Badge icon={icon} iconBg={iconBg} iconScale={iconScale} />{" "}
       <span className="decoration-fg/30 underline-offset-4 group-hover:underline group-focus-visible:underline">
         {children}
       </span>
-      {/* Decorative (the link already says where it goes): aria-hidden with
-          empty alt, so its text never ends up in copied selections. */}
+      {/* Decorative (the link already says where it goes), so aria-hidden.
+          `invisible` when closed, not just transparent, so its text never
+          ends up in copied selections. A data-cloud-cover: the particle
+          cloud is erased over it while it's open. */}
       <span
         aria-hidden
         data-cloud-cover=""
-        className="pointer-events-none absolute top-full left-0 z-20 mt-2 w-72 origin-top-left scale-[0.96] overflow-hidden rounded-xl border border-fg/10 bg-bg opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.18)] transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-100 group-hover:opacity-100 group-hover:delay-100 group-focus-visible:scale-100 group-focus-visible:opacity-100 motion-reduce:scale-100"
+        className="pointer-events-none invisible absolute top-full left-0 z-20 mt-2 w-80 origin-top-left scale-[0.96] rounded-2xl border border-fg/10 bg-white p-2 text-left opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.18)] transition-[opacity,scale,visibility] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] select-none group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-100 group-focus-visible:visible group-focus-visible:scale-100 group-focus-visible:opacity-100 motion-reduce:scale-100"
       >
-        <Image src={preview} alt="" width={800} height={420} sizes="288px" loading="eager" className="block h-auto w-full" />
+        <span className="block overflow-hidden rounded-xl border border-fg/10">
+          <Image src={preview} alt="" width={800} height={420} sizes="304px" loading="eager" className="block h-auto w-full" />
+        </span>
+        <span className="flex items-center justify-between gap-3 px-2 pt-3 text-[15px]">
+          <span className="flex items-center gap-2 font-medium">
+            <Badge icon={icon} iconBg={iconBg} iconScale={iconScale} />
+            {name}
+          </span>
+          <span className="text-fg/45">{domain}</span>
+        </span>
+        <span className="block px-2 pt-1.5 pb-2 text-sm leading-relaxed text-fg/60">{description}</span>
       </span>
     </a>
   );
