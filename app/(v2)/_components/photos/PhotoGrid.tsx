@@ -30,6 +30,8 @@ const FILL = 0.78; // a photo's long side, as a share of its cell
 const FOLLOW_TAU = 0.08; // s
 const DRAG_TAU = 0.03; // s
 const THROW = 0.3; // s of release velocity carried on as a glide
+const ZOOM_MAX = 3; // zoom in up to 3x the grid's base size
+const HI_RES_AT = 1.3; // past this zoom, ask for bigger images
 
 // Cells are square. They're at least big enough that the grid is a column
 // and a row wider than the screen each way, so wrapping never shows a seam.
@@ -64,6 +66,11 @@ function centre(i: number, cell: number) {
 // you can pan it any way without hitting an edge.
 // - Pan by dragging (mouse or touch, with a flick to throw), the wheel or
 //   trackpad (both axes), or the arrow keys. Esc or the X button shuts it.
+// - Zoom (around the pointer) by pinching (trackpad or two fingers),
+//   ctrl + wheel, or + / - / 0. Zoom scales the cell size the whole layout
+//   is built on, and the tiles are resized (not CSS-scaled) so photos stay
+//   sharp. In: up to ZOOM_MAX. Out: only as far as the wrapping grid still
+//   covers the screen with no seam.
 // - Opening: the clicked photo opens in place, where its carousel frame
 //   was (the grid is lined up under it), uncropping to its full width, and
 //   the rest fade up around it, nearest first. Closing is a quick fade.
@@ -119,13 +126,28 @@ export default function PhotoGrid({
   const [reduce] = useState(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
+  // Zoomed in far enough that the grid's images need a bigger source. A
+  // sharper copy is then layered over each tile's image and fades in once
+  // it has loaded (lazily: only tiles near the screen fetch it), so nothing
+  // blanks out the way swapping the images' `sizes` did.
+  const [hiRes, setHiRes] = useState(false);
+  // The cell size the tiles were last sized for (place() resizes them only
+  // when it changes, i.e. on zoom or resize).
+  const sizedCell = useRef(0);
 
-  // Pan state lives across resizes (scaled with the cell size).
+  // Pan state lives across resizes and zooms (scaled with the cell size).
+  // x/y: current pan, tx/ty: where it's easing to. z/tz: zoom and its
+  // target, around the screen point fx/fy. cell: the cell size the pan
+  // coordinates are in (base cell * z).
   const pan = useRef<{
     x: number;
     y: number;
     tx: number;
     ty: number;
+    z: number;
+    tz: number;
+    fx: number;
+    fy: number;
     cell: number;
   } | null>(null);
   // Opened from a carousel frame: the grid is lined up so the clicked photo
@@ -139,7 +161,7 @@ export default function PhotoGrid({
     const ay = r ? r.top + r.height / 2 : size.vh / 2;
     const x = c.x - ax;
     const y = c.y - ay;
-    pan.current = { x, y, tx: x, ty: y, cell };
+    pan.current = { x, y, tx: x, ty: y, z: 1, tz: 1, fx: 0, fy: 0, cell };
   }
 
   const close = () => {
@@ -153,11 +175,16 @@ export default function PhotoGrid({
     });
   };
 
-  // Place every tile for the current pan. Runs before paint on open (so
-  // the opening animation has the right target) and then every frame.
+  // Place every tile for the current pan and zoom. Runs before paint on
+  // open (so the opening animation has the right target) and then every
+  // frame. Tiles are only resized when the cell size changed.
   const place = () => {
     const p = pan.current!;
-    const { cell, W, H } = measure(sizeRef.current.vw, sizeRef.current.vh);
+    const cell = measure(sizeRef.current.vw, sizeRef.current.vh).cell * p.z;
+    const W = COLS * cell;
+    const H = ROWS * cell;
+    const resize = sizedCell.current !== cell;
+    sizedCell.current = cell;
     for (let i = 0; i < COLS * ROWS; i++) {
       const el = tiles.current[i];
       if (!el) continue;
@@ -165,22 +192,30 @@ export default function PhotoGrid({
       const b = box(i, cell);
       const x = mod(c.x - p.x + cell, W) - cell;
       const y = mod(c.y - p.y + cell, H) - cell;
+      if (resize) {
+        el.style.width = `${b.w}px`;
+        el.style.height = `${b.h}px`;
+      }
       el.style.transform = `translate3d(${x - b.w / 2}px,${y - b.h / 2}px,0)`;
     }
   };
 
-  // Resize: keep the same spot in the middle of the screen.
+  // Resize: keep the same spot in the middle of the screen. (Runs on every
+  // render: React may have just written the base size back onto the tiles,
+  // so they're re-sized for the current zoom too.)
   useLayoutEffect(() => {
     sizeRef.current = size;
     const p = pan.current!;
-    if (p.cell !== cell) {
-      const k = cell / p.cell;
+    const now = cell * p.z;
+    if (p.cell !== now) {
+      const k = now / p.cell;
       p.x *= k;
       p.y *= k;
       p.tx *= k;
       p.ty *= k;
-      p.cell = cell;
+      p.cell = now;
     }
+    sizedCell.current = 0;
     place();
   });
 
@@ -381,6 +416,11 @@ export default function PhotoGrid({
     const tick = (now: number) => {
       const dt = prev ? Math.min((now - prev) / 1000, 0.05) : 1 / 60;
       prev = now;
+      if (p.z !== p.tz) {
+        const kz = reduce ? 1 : 1 - Math.exp(-dt / FOLLOW_TAU);
+        const z = p.z + (p.tz - p.z) * kz;
+        setZoom(Math.abs(p.tz - z) < 0.0005 ? p.tz : z);
+      }
       if (reduce) {
         p.x = p.tx;
         p.y = p.ty;
@@ -389,7 +429,11 @@ export default function PhotoGrid({
         p.x += (p.tx - p.x) * k;
         p.y += (p.ty - p.y) * k;
       }
-      if (Math.abs(p.tx - p.x) > 0.05 || Math.abs(p.ty - p.y) > 0.05) {
+      if (
+        p.z !== p.tz ||
+        Math.abs(p.tx - p.x) > 0.05 ||
+        Math.abs(p.ty - p.y) > 0.05
+      ) {
         place();
         raf = requestAnimationFrame(tick);
       } else {
@@ -411,10 +455,59 @@ export default function PhotoGrid({
       }
     };
 
+    // Zoom. The grid point under the focus (fx, fy) stays put: a screen
+    // point s shows grid point s + pan, so scaling the grid by k moves the
+    // pan to (f + pan) * k - f (and the same for the pan's target).
+    const baseCell = () =>
+      measure(sizeRef.current.vw, sizeRef.current.vh).cell;
+    const zoomRange = () => {
+      const { vw, vh } = sizeRef.current;
+      // Smallest cell that still leaves the grid a cell wider than the
+      // screen each way (no seam when it wraps).
+      const min = Math.max(vw / (COLS - 2), vh / (ROWS - 2)) / baseCell();
+      return [Math.min(min, 1), ZOOM_MAX] as const;
+    };
+    const setZoom = (z: number) => {
+      const k = z / p.z;
+      if (k === 1) return;
+      p.x = (p.fx + p.x) * k - p.fx;
+      p.y = (p.fy + p.y) * k - p.fy;
+      p.tx = (p.fx + p.tx) * k - p.fx;
+      p.ty = (p.fy + p.ty) * k - p.fy;
+      p.z = z;
+      p.cell = baseCell() * z;
+    };
+    // Aim the zoom at `z` around screen point (fx, fy); `instant` for
+    // gestures that already move smoothly (pinches), eased otherwise.
+    const zoomTo = (z: number, fx: number, fy: number, instant = false) => {
+      if (focusedRef.current !== null) return;
+      const [lo, hi] = zoomRange();
+      if (p.z !== p.tz) setZoom(p.tz); // finish the last step at its focus
+      p.fx = fx;
+      p.fy = fy;
+      p.tz = Math.min(hi, Math.max(lo, z));
+      if (instant || reduce) setZoom(p.tz);
+      if (p.tz > HI_RES_AT) setHiRes(true);
+      wake();
+    };
+
     let down: { id: number; x: number; y: number } | null = null;
     // For telling a click on a photo from a drag that started on one.
     let pressed: { tile: number | null; x: number; y: number } | null = null;
     const samples: { t: number; x: number; y: number }[] = [];
+    // Every pointer on the grid, for two-finger pinch: with two down it
+    // zooms by the change in their distance around their midpoint, and pans
+    // with the midpoint. Lifting one hands the drag to the other.
+    const pointers = new Map<number, { x: number; y: number }>();
+    let pinch: { d: number; z: number; mx: number; my: number } | null = null;
+    const pinchState = () => {
+      const [a, b] = [...pointers.values()];
+      return {
+        d: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+        mx: (a.x + b.x) / 2,
+        my: (a.y + b.y) / 2,
+      };
+    };
     const onDown = (e: PointerEvent) => {
       if (
         e.button !== 0 ||
@@ -422,6 +515,16 @@ export default function PhotoGrid({
         (e.target as Element).closest("button")
       )
         return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      root.setPointerCapture(e.pointerId);
+      if (pointers.size === 2) {
+        const s0 = pinchState();
+        pinch = { d: s0.d, z: p.tz, mx: s0.mx, my: s0.my };
+        pressed = null; // a pinch is never a click
+        down = null;
+        return;
+      }
+      if (pointers.size > 2) return;
       const t = (e.target as Element).closest<HTMLElement>("[data-tile]");
       pressed = {
         tile: t ? Number(t.dataset.tile) : null,
@@ -432,10 +535,20 @@ export default function PhotoGrid({
       dragging = true;
       samples.length = 0;
       pushSample(samples, e);
-      root.setPointerCapture(e.pointerId);
       root.dataset.dragging = "";
     };
     const onMove = (e: PointerEvent) => {
+      if (pointers.has(e.pointerId))
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pointers.size >= 2) {
+        const s1 = pinchState();
+        p.tx -= s1.mx - pinch.mx;
+        p.ty -= s1.my - pinch.my;
+        pinch.mx = s1.mx;
+        pinch.my = s1.my;
+        zoomTo(pinch.z * (s1.d / pinch.d), s1.mx, s1.my, true);
+        return;
+      }
       if (!down || e.pointerId !== down.id) return;
       p.tx -= e.clientX - down.x;
       p.ty -= e.clientY - down.y;
@@ -445,6 +558,23 @@ export default function PhotoGrid({
       wake();
     };
     const onUp = (e: PointerEvent) => {
+      pointers.delete(e.pointerId);
+      if (pinch) {
+        if (pointers.size >= 2) return;
+        pinch = null;
+        // The finger still down carries on as a plain drag (never a click).
+        const [rest] = [...pointers.entries()];
+        if (rest) {
+          down = { id: rest[0], x: rest[1].x, y: rest[1].y };
+          samples.length = 0;
+        } else {
+          down = null;
+          dragging = false;
+          delete root.dataset.dragging;
+          wake();
+        }
+        return;
+      }
       if (!down || e.pointerId !== down.id) return;
       pushSample(samples, e);
       const click =
@@ -471,6 +601,14 @@ export default function PhotoGrid({
       e.stopPropagation();
       if (focusedRef.current !== null) return;
       const k = e.deltaMode === 1 ? 16 : 1;
+      // Ctrl + wheel zooms: that's also what a trackpad pinch sends (Chrome,
+      // Firefox, Edge). Small deltas are a pinch, followed 1:1; a mouse
+      // wheel's big steps ease.
+      if (e.ctrlKey) {
+        const dy = Math.max(-60, Math.min(60, e.deltaY * k));
+        zoomTo(p.tz * Math.exp(-dy * 0.01), e.clientX, e.clientY, Math.abs(dy) < 25);
+        return;
+      }
       // Shift + wheel pans sideways on a plain mouse wheel.
       if (e.shiftKey && !e.deltaX) p.tx += e.deltaY * k;
       else {
@@ -487,6 +625,19 @@ export default function PhotoGrid({
         e.preventDefault();
         closeRef.current?.focus();
         return;
+      }
+      if (!e.metaKey && !e.ctrlKey && focusedRef.current === null) {
+        const { vw, vh } = sizeRef.current;
+        const z =
+          e.key === "+" || e.key === "=" ? p.tz * 1.25
+          : e.key === "-" || e.key === "_" ? p.tz / 1.25
+          : e.key === "0" ? 1
+          : null;
+        if (z !== null) {
+          e.preventDefault();
+          zoomTo(z, vw / 2, vh / 2);
+          return;
+        }
       }
       const step = p.cell / 2;
       const moves: Record<string, [number, number]> = {
@@ -520,6 +671,21 @@ export default function PhotoGrid({
     const onHoverMove = () => {
       if (performance.now() >= hoverAfter.current) delete root.dataset.settling;
     };
+    // Safari's trackpad pinch: gesture events (scale is relative to the
+    // start of the gesture), not ctrl + wheel.
+    type Gesture = Event & { scale: number; clientX: number; clientY: number };
+    let gestureZ = 1;
+    const onGestureStart = (e: Event) => {
+      e.preventDefault();
+      gestureZ = p.tz;
+    };
+    const onGestureChange = (e: Event) => {
+      e.preventDefault();
+      const g = e as Gesture;
+      zoomTo(gestureZ * g.scale, g.clientX, g.clientY, true);
+    };
+    root.addEventListener("gesturestart", onGestureStart);
+    root.addEventListener("gesturechange", onGestureChange);
     root.addEventListener("pointermove", onHoverMove);
     root.addEventListener("pointerdown", onDown);
     root.addEventListener("pointermove", onMove);
@@ -531,6 +697,8 @@ export default function PhotoGrid({
     return () => {
       cancelAnimationFrame(raf);
       touchTypes.forEach((t) => root.removeEventListener(t, allowTouch));
+      root.removeEventListener("gesturestart", onGestureStart);
+      root.removeEventListener("gesturechange", onGestureChange);
       root.removeEventListener("pointermove", onHoverMove);
       root.removeEventListener("pointerdown", onDown);
       root.removeEventListener("pointermove", onMove);
@@ -588,6 +756,19 @@ export default function PhotoGrid({
                 draggable={false}
                 className="object-cover"
               />
+              {hiRes ? (
+                <Image
+                  src={p.src}
+                  alt=""
+                  fill
+                  sizes="(min-width: 640px) 760px, 520px"
+                  draggable={false}
+                  onLoad={(e) => {
+                    e.currentTarget.style.opacity = "1";
+                  }}
+                  className="object-cover opacity-0 transition-opacity duration-300"
+                />
+              ) : null}
             </div>
           </div>
         );
