@@ -6,6 +6,8 @@
   --color-accent: #502DFF;
   --color-bg: #FFF8F1;
   --color-fg: #1B1917;
+  /* Raised surfaces (hover cards, tooltips): a touch lighter than bg. */
+  --color-surface: #FFFCF8;
 }
 
 /* rehype-pretty-code / shiki token coloring (project write-ups in content/) */
