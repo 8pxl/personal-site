@@ -15,8 +15,10 @@ const FOLLOW_TAU = 0.1; // s: how fast the strip catches up with its target
 const DRAG_TAU = 0.035; // s: tighter while a finger/mouse is on it
 const THROW = 0.3; // s of release velocity carried on as a glide
 const SQUEEZE = 0.05; // frames shrink by up to 5% while moving fast
-// The photo the strip starts on, lined up with the column's left edge.
-const FIRST = Math.max(0, photos.findIndex((p) => p.src.endsWith("/DSC03696.jpg")));
+// The photo the strip starts on, lined up with the column's left edge: the
+// one just before DSC03696.
+const FIRST =
+  (Math.max(0, photos.findIndex((p) => p.src.endsWith("/DSC03696.jpg"))) - 1 + photos.length) % photos.length;
 
 // A strip of every photo, within the page column, that loops forever (each frame is
 // placed modulo the strip's length, so there are no ends).
