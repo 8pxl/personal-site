@@ -186,8 +186,11 @@ export default function ParticleFilter() {
         // Odometry: the true delta, scaled wrong, jittered and biased.
         let dx = mouseX - lastX, dy = mouseY - lastY;
         if (kidnapped) {
-          dx = dy = 0; // teleported: no odometry for this jump
+          // Entered (or re-entered) the window somewhere unknown: no odometry
+          // for the jump, and start over from a uniform spread.
+          dx = dy = 0;
           kidnapped = false;
+          mcl.scatter(vw, vh);
         }
         lastX = mouseX;
         lastY = mouseY;

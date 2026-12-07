@@ -13,10 +13,9 @@
 // locks onto walls and text edges when there are this few beams.
 // No allocation per frame.
 
-// Beam directions in radians (0 = right, PI / 2 = down). Two orthogonal beams
-// pin down x and y only where the walls/text make them unambiguous, so the
-// filter converges slowly and visibly. Use [Math.PI / 2] for a single beam.
-const BEAM_ANGLES = [0, Math.PI / 2];
+// Beam directions in radians (0 = right, PI / 2 = down): one each way, so
+// opposite pairs pin down x and y.
+const BEAM_ANGLES = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
 export const BEAMS = BEAM_ANGLES.length;
 export const MAX_RANGE = 1400; // px; longer readings count as "no return"
 
@@ -111,15 +110,13 @@ const TEMPER = 0.03;
 const RESAMPLE_AT = 0.5;
 // Roughening after resampling (Gordon, Salmond & Smith 1993): jitter each
 // state dimension by K * spread * N^(-1/d), d = 4 (x, y, vx, vy). Spread is
-// the standard deviation rather than the paper's max - min, so a few injected
-// particles across the screen don't blow up the jitter.
+// the standard deviation rather than the paper's max - min, so a few stray
+// particles far from the cloud don't blow up the jitter.
 const ROUGHEN_K = 0.5;
-// Augmented MCL: short- and long-run averages of the measurement likelihood.
-// When the short one drops below the long one (the cursor jumped, e.g. left
-// and re-entered the window), random particles are injected to re-localise.
-const ALPHA_SLOW = 0.002;
-const ALPHA_FAST = 0.1;
-const MAX_INJECT = 0.25;
+// No continuous random-particle injection (augmented MCL): its likelihood
+// trigger also fires on fast moves and odometry drift, spraying particles
+// across the screen. The one real "kidnapping", the cursor leaving and
+// re-entering the window, is a known event; the caller re-scatters then.
 
 export class Mcl {
   x: Float32Array;
@@ -132,8 +129,6 @@ export class Mcl {
   private ny: Float32Array;
   private nvx: Float32Array;
   private nvy: Float32Array;
-  private wSlow = 0;
-  private wFast = 0;
   // Weighted mean and covariance of the cloud: the position estimate.
   mean = { x: 0, y: 0 };
   cov = { xx: 0, yy: 0, xy: 0 };
@@ -160,7 +155,6 @@ export class Mcl {
       this.vy[i] = gauss() * ERR_SIGMA;
     }
     this.w.fill(1 / this.n);
-    this.wSlow = this.wFast = 0;
     this.mean.x = width / 2;
     this.mean.y = height / 2;
   }
@@ -188,7 +182,7 @@ export class Mcl {
     for (let b = 0; b < BEAMS; b++) beams += valid[b];
     if (beams === 0) return;
 
-    let maxL = -Infinity, avg = 0;
+    let maxL = -Infinity;
     for (let i = 0; i < n; i++) {
       let l = 0;
       const px = x[i], py = y[i];
@@ -198,12 +192,7 @@ export class Mcl {
       }
       lw[i] = l;
       if (l > maxL) maxL = l;
-      avg += Math.exp(l / beams); // per-beam geometric mean likelihood
     }
-    avg /= n;
-    if (this.wSlow === 0) this.wSlow = this.wFast = avg;
-    this.wSlow += ALPHA_SLOW * (avg - this.wSlow);
-    this.wFast += ALPHA_FAST * (avg - this.wFast);
 
     let sum = 0;
     for (let i = 0; i < n; i++) sum += w[i] *= Math.exp((lw[i] - maxL) * TEMPER);
@@ -232,26 +221,17 @@ export class Mcl {
     if (1 / sumSq < n * RESAMPLE_AT) this.resample(world);
   }
 
-  // Low-variance (systematic) resampling, O(n), with random injection, then
-  // roughening.
+  // Low-variance (systematic) resampling, O(n), then roughening.
   private resample(world: World) {
     const { x, y, vx, vy, w, n, nx, ny, nvx, nvy } = this;
-    const inject = Math.min(MAX_INJECT, Math.max(0, 1 - this.wFast / this.wSlow));
     const step = 1 / n;
     let u = rand() * step, c = w[0], j = 0;
     for (let i = 0; i < n; i++) {
-      if (inject > 0 && rand() < inject) {
-        nx[i] = rand() * world.width;
-        ny[i] = rand() * world.height;
-        nvx[i] = gauss() * ERR_SIGMA;
-        nvy[i] = gauss() * ERR_SIGMA;
-      } else {
-        while (u > c && j < n - 1) c += w[++j];
-        nx[i] = x[j];
-        ny[i] = y[j];
-        nvx[i] = vx[j];
-        nvy[i] = vy[j];
-      }
+      while (u > c && j < n - 1) c += w[++j];
+      nx[i] = x[j];
+      ny[i] = y[j];
+      nvx[i] = vx[j];
+      nvy[i] = vy[j];
       u += step;
     }
 
