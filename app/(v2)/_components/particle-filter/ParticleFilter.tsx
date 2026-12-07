@@ -41,11 +41,6 @@ const GLIDE_TAU = 0.12; // s
 // growing with sqrt(time)) until a particle explains every reading this well.
 const SEARCH_RATE = 200; // px / sqrt(s)
 const FOUND_FIT = 0.5;
-// Kidnap zones ([data-kidnap], the word "unreliable"): resting on one for
-// KIDNAP_DWELL (so passing over doesn't set it off) throws the filter back
-// to a uniform spread, shown at once. Once per entry: the zone re-arms when
-// the cursor leaves it. The word's wind-up (grow and shake) is in v2.css.
-const KIDNAP_DWELL = 200; // ms
 
 // One step of an Ornstein-Uhlenbeck process: a value that wanders randomly
 // but is pulled back toward zero, with spread `sigma` and memory `tau`.
@@ -191,8 +186,12 @@ export default function ParticleFilter() {
     let settled = true; // drawn dots have caught up with the particles
     let moved = false; // pointer moved since the last filter step
     let lastActivity = 0; // for renderers that keep fading after settling
-    let overKidnap = false; // cursor over a kidnap zone (it fires on entry)
-    let kidnapAt = 0; // when the hovered kidnap zone fires (0: none pending)
+    // "v2-kidnap" (KidnapWord, the word "unreliable"): throw the filter back
+    // to a uniform spread, shown at once. Done on the next tick.
+    let rescatter = false;
+    const onKidnap = () => {
+      rescatter = true;
+    };
 
     const resize = () => {
       vw = window.innerWidth;
@@ -324,8 +323,8 @@ export default function ParticleFilter() {
       const now = performance.now();
       // Kidnapped: start over from a uniform spread (even if the cursor is
       // still).
-      if (kidnapAt && now >= kidnapAt && scattered) {
-        kidnapAt = 0;
+      if (rescatter && scattered) {
+        rescatter = false;
         mcl.scatter(vw, vh);
         // The new spread shows at once, not gliding out from the old spot.
         drawX.set(mcl.x.subarray(0, mcl.n));
@@ -452,10 +451,6 @@ export default function ParticleFilter() {
       mouseY = e.clientY;
       overClickable = !!(e.target as Element | null)?.closest?.(CLICKABLE);
       overPanel = !!(e.target as Element | null)?.closest?.("[data-mcl-panel]");
-      const kidnapZone = !!(e.target as Element | null)?.closest?.("[data-kidnap]");
-      if (kidnapZone && !overKidnap && present) kidnapAt = performance.now() + KIDNAP_DWELL;
-      else if (!kidnapZone) kidnapAt = 0; // left before it fired
-      overKidnap = kidnapZone;
       moved = true;
       if (!present) {
         // Coming back from outside the window: no odometry for the jump.
@@ -496,8 +491,6 @@ export default function ParticleFilter() {
     };
     const onLeave = () => {
       present = false;
-      overKidnap = false;
-      kidnapAt = 0;
       settled = false; // let the dots finish gliding
     };
     // Switching tabs or windows also loses the cursor: whatever position it
@@ -517,6 +510,7 @@ export default function ParticleFilter() {
     window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("pointerdown", onDown, { passive: true });
     window.addEventListener("click", onClick);
+    window.addEventListener("v2-kidnap", onKidnap);
     root?.addEventListener("transitionrun", onTransitionRun);
     root?.addEventListener("transitionend", onTransitionEnd);
     root?.addEventListener("transitioncancel", onTransitionEnd);
@@ -532,6 +526,7 @@ export default function ParticleFilter() {
       gsap.ticker.remove(tick);
       unsubscribe();
       window.removeEventListener("v2-theme", onTheme);
+      window.removeEventListener("v2-kidnap", onKidnap);
       ro.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);

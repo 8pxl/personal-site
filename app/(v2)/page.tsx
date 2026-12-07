@@ -10,6 +10,7 @@ import PhotoCarousel from "./_components/photos/PhotoCarousel";
 import WhatIsThis from "./_components/WhatIsThis";
 import AwesomeMode from "./_components/AwesomeMode";
 import HoverNote from "./_components/HoverNote";
+import KidnapWord from "./_components/KidnapWord";
 
 
 // Display face for the name. Self-hosted by next/font at build time.
@@ -36,17 +37,8 @@ export default function Home() {
         </div>
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">
           <p data-reveal style={reveal(1)}>
-            {/* Hovering "unreliable" scatters the particle filter (see
-                KIDNAP_DWELL in ParticleFilter.tsx; the grow and shake are
-                .v2-kidnap in v2.css). Dotted underline like the notes, so it
-                reads as hoverable. */}
-            builds reliably{" "}
-            <span
-              data-kidnap=""
-              className="v2-kidnap underline decoration-fg/40 decoration-dotted underline-offset-4"
-            >
-              unreliable
-            </span>{" "}
+            {/* Hovering "unreliable" scatters the particle filter. */}
+            builds reliably <KidnapWord>unreliable</KidnapWord>{" "}
             <HoverNote
               id="robot-note"
               note="a robot i'm particularly proud of"
