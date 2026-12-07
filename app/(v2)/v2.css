@@ -13,7 +13,31 @@ html:has(.v2) body {
   opacity: 0;
 }
 
-/* Page-load entrance (RevealOnLoad): hidden until it plays. */
+/* Page-load entrance: each [data-reveal] block fades in while sliding up a
+   little, top to bottom (--i is its order), with a strong ease-out. Pure
+   CSS, so it plays the moment the HTML arrives, before (and independent of)
+   any JavaScript: on a slow network the text shows straight away, and it runs
+   on the compositor, so a busy main thread can't make it stutter. */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+
+@keyframes reveal-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 [data-reveal] {
-  opacity: 0;
+  animation: reveal 700ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    animation-name: reveal-fade;
+  }
 }

@@ -2,28 +2,47 @@
 
 import { useEffect, useRef } from "react";
 
-// A muted, looping clip that only plays while on screen, so several on a page
-// aren't all decoding at once. With reduced motion it doesn't autoplay and
-// shows controls instead.
+// A muted, looping clip.
+// - Loading: nothing is fetched until it's within ~400px of the screen
+//   (preload="none" until then), so on a slow network the videos don't
+//   compete with the text and images people see first.
+// - Playing: only while at least a quarter is on screen, so several on a page
+//   aren't all decoding at once.
+// With reduced motion it doesn't autoplay and shows controls instead.
 export default function VideoTile({ src, label }: { src: string; label: string }) {
   const ref = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const video = ref.current;
     if (!video) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      video.controls = true;
-      return;
-    }
-    const io = new IntersectionObserver(
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) video.controls = true;
+
+    const near = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) video.play().catch(() => {});
-        else video.pause();
+        if (!entry.isIntersecting) return;
+        video.preload = reduce ? "metadata" : "auto";
+        near.disconnect();
       },
-      { threshold: 0.25 }
+      { rootMargin: "400px 0px" }
     );
-    io.observe(video);
-    return () => io.disconnect();
+    near.observe(video);
+
+    const visible = reduce
+      ? null
+      : new IntersectionObserver(
+          ([entry]) => {
+            if (entry.isIntersecting) video.play().catch(() => {});
+            else video.pause();
+          },
+          { threshold: 0.25 }
+        );
+    visible?.observe(video);
+
+    return () => {
+      near.disconnect();
+      visible?.disconnect();
+    };
   }, []);
 
   return (
@@ -34,7 +53,7 @@ export default function VideoTile({ src, label }: { src: string; label: string }
       muted
       loop
       playsInline
-      preload="metadata"
+      preload="none"
       className="aspect-video w-full rounded-xl bg-fg/5 object-cover"
     />
   );

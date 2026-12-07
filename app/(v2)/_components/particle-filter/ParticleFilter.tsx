@@ -85,16 +85,30 @@ export default function ParticleFilter() {
     let textRects: Rect[] = [];
     let lastMoveAt = 0;
     // Pop-ups that are showing right now (tooltips, link previews): the cloud
-    // is erased over them entirely. Read each drawn frame; there are few.
+    // is erased over them entirely. Which ones are open is tracked from their
+    // CSS transitions (they all open and close with one), not by reading
+    // every pop-up's style each frame, which forced a style + layout pass per
+    // frame. Only open ones are measured.
+    const openCovers = new Set<Element>();
+    const coverOf = (e: Event) => {
+      const el = e.target as Element;
+      return el.matches?.("[data-cloud-cover]") ? el : null;
+    };
+    const onTransitionRun = (e: Event) => {
+      const el = coverOf(e);
+      if (el) openCovers.add(el); // opening or closing: measure until it ends
+    };
+    const onTransitionEnd = (e: Event) => {
+      const el = coverOf(e);
+      if (el && parseFloat(getComputedStyle(el).opacity) < 0.02) openCovers.delete(el);
+    };
     const covers: Rect[] = [];
     const visibleCovers = () => {
       covers.length = 0;
-      root?.querySelectorAll("[data-cloud-cover]").forEach((el) => {
-        const style = getComputedStyle(el);
-        if (style.visibility === "hidden" || parseFloat(style.opacity) < 0.02) return;
+      for (const el of openCovers) {
         const r = el.getBoundingClientRect();
         if (r.width > 0 && r.height > 0) covers.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
-      });
+      }
       return covers;
     };
     const mcl = new Mcl(PARTICLES);
@@ -266,6 +280,9 @@ export default function ParticleFilter() {
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("click", onClick);
+    root?.addEventListener("transitionrun", onTransitionRun);
+    root?.addEventListener("transitionend", onTransitionEnd);
+    root?.addEventListener("transitioncancel", onTransitionEnd);
     document.documentElement.addEventListener("pointerleave", onLeave);
     window.addEventListener("blur", onLeave);
     document.addEventListener("visibilitychange", onVisibility);
@@ -280,6 +297,9 @@ export default function ParticleFilter() {
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("click", onClick);
+      root?.removeEventListener("transitionrun", onTransitionRun);
+      root?.removeEventListener("transitionend", onTransitionEnd);
+      root?.removeEventListener("transitioncancel", onTransitionEnd);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("blur", onLeave);
       document.removeEventListener("visibilitychange", onVisibility);

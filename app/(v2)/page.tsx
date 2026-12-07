@@ -5,7 +5,6 @@ import VideoTile from "./_components/VideoTile";
 import Socials from "./_components/Socials";
 import PhotoStack from "./_components/PhotoStack";
 import WhatIsThis from "./_components/WhatIsThis";
-import RevealOnLoad from "./_components/RevealOnLoad";
 
 const VIDEOS = [
   { src: "/assets/r1.mp4", label: "VEX robot" },
@@ -17,21 +16,24 @@ const VIDEOS = [
 // Display face for the name. Self-hosted by next/font at build time.
 const peralta = Peralta({ weight: "400", subsets: ["latin"] });
 
+// Order for the CSS page-load reveal (see [data-reveal] in v2.css).
+const reveal = (i: number) => ({ "--i": i }) as React.CSSProperties;
+
 export default function Home() {
   return (
     <div className="min-h-screen px-6 sm:px-[15vw] lg:px-[27vw]">
       <Link href="/v1" className="absolute top-4 left-6 text-accent underline">v1</Link>
       <header className="pt-32">
-        <div data-reveal className="flex items-center justify-between gap-6">
+        <div data-reveal style={reveal(0)} className="flex items-center justify-between gap-6">
           <h1 className={`${peralta.className} w-fit text-3xl`}>keijay</h1>
           <Socials />
         </div>
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">
-          <p data-reveal>
+          <p data-reveal style={reveal(1)}>
             builds reliably unreliable robots, writes (wrote) code, climbs esoteric rocks, eats scrumptious food,
             takes photos
           </p>
-          <p data-reveal>
+          <p data-reveal style={reveal(2)}>
             currently studying cs at{" "}
             <PreviewLink
               href="https://www.gatech.edu"
@@ -62,7 +64,7 @@ export default function Home() {
             (yc w24).
           </p>
           {/* Only where the filter runs: a mouse that can hover. */}
-          <p data-reveal className="hidden [@media(hover:hover)_and_(pointer:fine)]:block">
+          <p data-reveal style={reveal(3)} className="hidden [@media(hover:hover)_and_(pointer:fine)]:block">
             <WhatIsThis />
           </p>
         </div>
@@ -75,8 +77,6 @@ export default function Home() {
           <VideoTile key={v.src} src={v.src} label={v.label} />
         ))}
       </section>
-      {/* Fades and slides every [data-reveal] block in, top to bottom. */}
-      <RevealOnLoad />
     </div>
   );
 }
