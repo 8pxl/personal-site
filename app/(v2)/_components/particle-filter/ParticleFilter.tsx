@@ -515,6 +515,10 @@ export default function ParticleFilter() {
       onLeave();
       wasAway = true;
     };
+    // No native drag and drop (a press on a link, image or selected text
+    // that moves a little): the browser shows the system cursor for the
+    // whole drag, whatever the CSS says, and the dot stops tracking.
+    const onDragStart = (e: DragEvent) => e.preventDefault();
 
     applySettings();
     const unsubscribe = mclSettings.subscribe(applySettings);
@@ -524,6 +528,7 @@ export default function ParticleFilter() {
     window.addEventListener("pointerdown", onDown, { passive: true });
     window.addEventListener("click", onClick);
     window.addEventListener("v2-kidnap", onKidnap);
+    document.addEventListener("dragstart", onDragStart);
     root?.addEventListener("transitionrun", onTransitionRun);
     root?.addEventListener("transitionend", onTransitionEnd);
     root?.addEventListener("transitioncancel", onTransitionEnd);
@@ -540,6 +545,7 @@ export default function ParticleFilter() {
       unsubscribe();
       window.removeEventListener("v2-theme", onTheme);
       window.removeEventListener("v2-kidnap", onKidnap);
+      document.removeEventListener("dragstart", onDragStart);
       ro.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
