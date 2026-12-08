@@ -2,7 +2,6 @@ import { Peralta } from "next/font/google";
 import PreviewLink from "./_components/PreviewLink";
 import Work from "./_components/work/Work";
 import WorkHeader from "./_components/work/WorkHeader";
-import Words from "./_components/words/Words";
 import Socials from "./_components/Socials";
 import ThemeToggle from "./_components/theme/ThemeToggle";
 import PhotoStack from "./_components/PhotoStack";
@@ -161,7 +160,7 @@ export default function Home() {
       </section>
       <section aria-labelledby="words" className="pb-56">
         <WorkHeader id="words" title="words" />
-        <Words limit={5} />
+        <p className="max-w-xl text-sm leading-relaxed text-fg/70">coming soon</p>
       </section>
     </div>
   );
