@@ -405,7 +405,6 @@ export default function ParticleFilter() {
       settled = glide(dt);
       draw(dt);
       if (step) adapt(performance.now() - workStart);
-      readout(now);
     };
 
     const setParticles = (count: number) => {
@@ -434,19 +433,6 @@ export default function ParticleFilter() {
       setParticles(TIERS[tier]);
       slowFor = fastFor = 0;
       workAvg = (SLOW_MS + FAST_MS) / 2;
-    };
-
-    // Awesome mode's live numbers, written straight into the panel's
-    // readout (if it's open) a few times a second, not through React.
-    let readoutAt = 0;
-    const readout = (now: number) => {
-      if (!mclSettings.get().on || now - readoutAt < 150) return;
-      readoutAt = now;
-      const el = document.getElementById("mcl-readout");
-      if (!el) return;
-      const error = present ? `${Math.round(Math.hypot(mcl.mean.x - mouseX, mcl.mean.y - mouseY))}px` : "–";
-      const spread = Math.round(Math.sqrt(mcl.cov.xx + mcl.cov.yy));
-      el.textContent = `error ${error} · spread ${spread}px · ${mcl.n} particles · ${workAvg.toFixed(1)}ms`;
     };
 
     // Applies awesome mode's knobs (and puts them back when it's turned off),

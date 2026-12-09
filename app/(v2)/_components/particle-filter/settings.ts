@@ -23,7 +23,7 @@ export const KNOBS: {
   { key: "rays", label: "rays", min: 1, max: 12, step: 1, def: 3, format: (v) => `${v}` },
   {
     key: "range",
-    label: "ray range",
+    label: "range",
     min: 40,
     max: RANGE_MAX,
     step: 20,

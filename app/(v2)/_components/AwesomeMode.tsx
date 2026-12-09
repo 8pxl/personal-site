@@ -5,12 +5,17 @@ import { KNOBS, mclSettings } from "./particle-filter/settings";
 
 const useMcl = () => useSyncExternalStore(mclSettings.subscribe, mclSettings.get, mclSettings.get);
 
-// The pill of a switch (the button around it draws focus and hover).
-function Pill({ on }: { on: boolean }) {
+// A small on/off switch.
+function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
   return (
-    <span
-      className={`relative h-4 w-7 shrink-0 rounded-full transition-colors duration-200 ease-[ease] group-focus-visible/switch:outline-2 group-focus-visible/switch:outline-offset-2 group-focus-visible/switch:outline-fg ${
-        on ? "bg-fg" : "bg-fg/20 group-hover/switch:bg-fg/30"
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={() => onChange(!on)}
+      className={`relative h-4 w-7 shrink-0 rounded-full outline-none transition-colors duration-200 ease-[ease] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+        on ? "bg-fg" : "bg-fg/15 hover:bg-fg/25"
       }`}
     >
       <span
@@ -18,41 +23,26 @@ function Pill({ on }: { on: boolean }) {
           on ? "translate-x-3" : ""
         }`}
       />
-    </span>
-  );
-}
-
-// A full-width switch row: label left, pill right.
-function Switch({ on, onChange, children }: { on: boolean; onChange: (on: boolean) => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      onClick={() => onChange(!on)}
-      className="group/switch flex w-full items-center justify-between gap-2 outline-none"
-    >
-      {children}
-      <Pill on={on} />
     </button>
   );
 }
 
 // "awesome mode on/off", on the line after "where is my cursor?": the words
 // open its own popover (like the tooltips: scales from 97% out of its
-// top-left corner, strong ease-out) with the switch that turns it on and
-// off, and knobs on the particle filter (settings.ts): how many rays, how
-// far they reach, and the particle count. Plus a debug view (debug.ts) and
-// live numbers (written in by ParticleFilter). The knobs only apply while
-// it's on (dimmed when off).
-// Escape, "close", the words again or a click elsewhere close the popover.
-// Turning it off puts the filter back to normal; the knobs keep their values
-// for next time.
+// top-left corner, strong ease-out). In it, the switch that turns it on and
+// off, and knobs on the particle filter (settings.ts), one row each: how
+// many rays, how far they reach, the particle count, and the debug view
+// (debug.ts). They only apply while it's on (dimmed when off). "reset"
+// shows once a knob is off its default.
+// Escape, the words again or a click elsewhere close the popover. Turning
+// it off puts the filter back to normal; the knobs keep their values for
+// next time.
 // Over the popover the real cursor shows instead of the estimate's dot
 // (v2.css, ParticleFilter): sliders want a pointer that's where it says it
 // is. It's a data-cloud-cover, so the cloud fades over it.
 export default function AwesomeMode() {
   const { on, open, values } = useMcl();
+  const dirty = KNOBS.some((k) => values[k.key] !== k.def);
 
   useEffect(() => {
     if (!open) return;
@@ -87,25 +77,36 @@ export default function AwesomeMode() {
         data-mcl-panel=""
         data-cloud-cover=""
         inert={!open}
-        className={`absolute top-full left-0 z-30 mt-3 block w-72 origin-top-left rounded-2xl border border-fg/10 bg-surface px-4 py-3.5 text-left text-sm shadow-[0_12px_32px_rgba(27,25,23,0.16)] transition-[opacity,scale,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:scale-100 ${
+        className={`absolute top-full left-0 z-30 mt-3 block w-64 origin-top-left rounded-2xl border border-fg/10 bg-surface p-4 text-left text-[13px] shadow-[0_12px_32px_rgba(27,25,23,0.16)] transition-[opacity,scale,visibility] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:scale-100 ${
           open ? "visible scale-100 opacity-100" : "pointer-events-none invisible scale-[0.97] opacity-0"
         }`}
       >
-        <Switch on={on} onChange={mclSettings.setOn}>
-          <span className="font-medium">awesome mode</span>
-        </Switch>
+        <span className="flex items-center gap-3">
+          <span className="flex-1 font-medium">awesome mode</span>
+          <button
+            type="button"
+            onClick={mclSettings.reset}
+            tabIndex={dirty ? 0 : -1}
+            aria-hidden={!dirty}
+            className={`text-fg/40 outline-none transition-[opacity,color] duration-150 hover:text-fg focus-visible:text-fg ${
+              dirty ? "" : "pointer-events-none opacity-0"
+            }`}
+          >
+            reset
+          </button>
+          <Switch on={on} onChange={mclSettings.setOn} label="awesome mode" />
+        </span>
 
         <span
-          className={`mt-4 flex flex-col gap-3 border-t border-fg/10 pt-3 transition-opacity duration-200 ${on ? "" : "opacity-40"}`}
+          className={`mt-4 grid grid-cols-[auto_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2.5 transition-opacity duration-200 ${
+            on ? "" : "opacity-40"
+          }`}
         >
           {KNOBS.map((k) => {
             const v = values[k.key];
             return (
-              <label key={k.key} className="block">
-                <span className="flex justify-between text-fg/60">
-                  <span>{k.label}</span>
-                  <span className="text-fg tabular-nums">{k.format(v)}</span>
-                </span>
+              <label key={k.key} className="contents">
+                <span className="text-fg/60">{k.label}</span>
                 <input
                   type="range"
                   min={k.min}
@@ -114,39 +115,15 @@ export default function AwesomeMode() {
                   value={v}
                   onChange={(e) => mclSettings.set({ [k.key]: Number(e.target.value) })}
                   style={{ "--p": `${((v - k.min) / (k.max - k.min)) * 100}%` } as React.CSSProperties}
-                  className="mcl-range mt-1"
+                  className="mcl-range"
                 />
+                <span className="text-right text-fg/40 tabular-nums">{k.format(v)}</span>
               </label>
             );
           })}
-        </span>
-
-        <span className="mt-4 block border-t border-fg/10 pt-3">
-          <span className={`block transition-opacity duration-200 ${on ? "" : "opacity-40"}`}>
-            <Switch on={values.debug} onChange={(debug) => mclSettings.set({ debug })}>
-              <span className="text-fg/70">debug view</span>
-            </Switch>
-          </span>
-          <span className="mt-2 flex items-center justify-between gap-3">
-            <span id="mcl-readout" className="font-mono text-[11px] text-fg/45 tabular-nums">
-              move the mouse
-            </span>
-            <span className="flex shrink-0 gap-3 text-fg/45">
-              <button
-                type="button"
-                onClick={mclSettings.reset}
-                className="outline-none transition-colors hover:text-fg focus-visible:text-fg"
-              >
-                reset
-              </button>
-              <button
-                type="button"
-                onClick={() => mclSettings.setOpen(false)}
-                className="outline-none transition-colors hover:text-fg focus-visible:text-fg"
-              >
-                close
-              </button>
-            </span>
+          <span className="text-fg/60">debug view</span>
+          <span className="col-span-2 flex justify-end">
+            <Switch on={values.debug} onChange={(debug) => mclSettings.set({ debug })} label="debug view" />
           </span>
         </span>
       </span>
