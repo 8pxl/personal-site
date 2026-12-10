@@ -7,7 +7,6 @@ import ThemeToggle from "./_components/theme/ThemeToggle";
 import PhotoStack from "./_components/PhotoStack";
 import PhotoCarousel from "./_components/photos/PhotoCarousel";
 import WhatIsThis from "./_components/WhatIsThis";
-import AwesomeMode from "./_components/AwesomeMode";
 import HoverNote from "./_components/HoverNote";
 import KidnapWord from "./_components/KidnapWord";
 
@@ -137,9 +136,6 @@ export default function Home() {
               at phone widths. */}
           <p data-reveal style={reveal(4)} className="hidden sm:[@media(hover:hover)_and_(pointer:fine)]:block">
             <WhatIsThis />
-            <span className="ml-5">
-              <AwesomeMode />
-            </span>
           </p>
         </div>
       </header>

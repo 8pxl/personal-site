@@ -17,13 +17,13 @@
 // Beam directions: `beams.n` of them, evenly spread starting at 0 (right).
 // Three by default, 120 degrees apart: on this page it locks on everywhere
 // (two beams settle confidently on mirror-image spots) but more hesitantly
-// than four, so the search shows. Awesome mode changes the count (setBeams).
+// than four, so the search shows.
 export const MAX_BEAMS = 16;
 // Snapped so cos(PI / 2) is exactly 0, not 6e-17: axis-aligned beams then
 // take the fast path in World.raycast.
 const snap = (v: number) => (Math.abs(v) < 1e-9 ? 0 : Math.abs(Math.abs(v) - 1) < 1e-9 ? Math.sign(v) : v);
 export const beams = { n: 0, cos: new Float32Array(MAX_BEAMS), sin: new Float32Array(MAX_BEAMS) };
-export function setBeams(n: number) {
+function setBeams(n: number) {
   beams.n = Math.max(0, Math.min(MAX_BEAMS, Math.round(n)));
   for (let b = 0; b < beams.n; b++) {
     const a = (2 * Math.PI * b) / beams.n;
