@@ -1,0 +1,8 @@
+# Climbing Through Tech is its own Netlify site (climbtech.netlify.app, built from
+# 8pxl/climbingthroughtech). Serve it at /climbtech on this domain, keeping the address.
+# A 200 rule is a proxy: the browser stays on www.keijay.me/climbtech/...
+[[redirects]]
+  from = "/climbtech/*"
+  to = "https://climbtech.netlify.app/climbtech/:splat"
+  status = 200
+  force = true
