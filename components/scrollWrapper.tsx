@@ -12,6 +12,10 @@ interface scrollWrapperProps {
   // Rendered outside the smoothed content: stays put while the page scrolls.
   fixed?: JSX.Element;
   moving: JSX.Element;
+  // Routes that open over the page that's already showing (v2's photo grid,
+  // an intercepted route): the page underneath doesn't change, so its scroll
+  // is left alone going in and coming back out.
+  overlays?: string[];
 }
 
 // effects() runs a full ScrollTrigger.refresh() on every call unless told not
@@ -43,13 +47,16 @@ function syncEffects(smoother: ScrollSmoother) {
     smoother.effects(added, NO_REFRESH);
   }
 }
-export default function ScrollWrapper({ fixed, moving }: scrollWrapperProps) {
+export default function ScrollWrapper({ fixed, moving, overlays }: scrollWrapperProps) {
   const pathname = usePathname();
   // Mirrored into a ref so the per-path pass can read the stage at run time
   // without re-running when it changes.
   const { stage } = useTransitionState();
   const stageRef = useRef(stage);
   stageRef.current = stage;
+  // The route before this one, and the page an open overlay sits over.
+  const lastPath = useRef<string | null>(null);
+  const beneath = useRef<string | null>(null);
 
   // The ScrollSmoother lives for the whole app session. It is NOT recreated on
   // navigation or resize: ScrollTrigger already refreshes itself on resize, and
@@ -127,6 +134,23 @@ export default function ScrollWrapper({ fixed, moving }: scrollWrapperProps) {
   useGSAP(() => {
     gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
     const smoother = ScrollSmoother.get();
+    const save = () => savedScroll.set(pathname, smoother ? smoother.scrollTop() : window.scrollY);
+
+    // An overlay opening over a page, or closing back to it: same page
+    // underneath, nothing to reset, refresh or restore. (Restoring here put
+    // the page under the photo grid wherever it had been the last time the
+    // grid was open, and snapped it back on close.) An overlay loaded
+    // directly has no page under it and takes the normal pass.
+    const from = lastPath.current;
+    lastPath.current = pathname;
+    const isOverlay = (p: string | null) => !!p && !!overlays?.includes(p);
+    if (isOverlay(pathname) && from !== null && from !== pathname) {
+      beneath.current = from;
+      return;
+    }
+    const back = isOverlay(from) && beneath.current === pathname;
+    beneath.current = null;
+    if (back) return save;
 
     // Deterministic scroll position before anything measures the new page —
     // but only for wipe navigations (stage is "leaving" when this commit runs
@@ -156,7 +180,7 @@ export default function ScrollWrapper({ fixed, moving }: scrollWrapperProps) {
     });
     return () => {
       // Runs as the next route commits, before anything resets the scroll.
-      savedScroll.set(pathname, smoother ? smoother.scrollTop() : window.scrollY);
+      save();
       window.cancelAnimationFrame(rafId);
     };
   }, { dependencies: [pathname], revertOnUpdate: true })

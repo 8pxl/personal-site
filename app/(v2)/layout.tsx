@@ -36,11 +36,14 @@ const ortica = localFont({
 // Also applies a saved dark theme here, before first paint (no light flash).
 const BOOT = `history.scrollRestoration="manual";scrollTo(0,0);try{if(localStorage.getItem("theme")==="dark"){document.documentElement.dataset.theme="dark";var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","${THEME_BG.dark}")}}catch(e){}`;
 
+// The photo grid opens over the page (the @modal slot).
+const OVERLAYS = ["/photos"];
+
 export default function V2Layout({ children, modal }: { children: React.ReactNode; modal: React.ReactNode }) {
   return (
     <div className={`v2 ${ortica.className}`}>
       <script dangerouslySetInnerHTML={{ __html: BOOT }} />
-      <ScrollWrapper moving={<>{children}</>} />
+      <ScrollWrapper moving={<>{children}</>} overlays={OVERLAYS} />
       <ParticleFilter />
       {modal}
     </div>
