@@ -22,7 +22,7 @@ const SITES = [
     iconBg: "#111214",
     iconScale: 1,
     preview: "/links/mapped.jpg",
-    previewSize: [800, 325],
+    previewSize: [800, 550],
     description: "a daily geography game",
   },
 ] as const;
