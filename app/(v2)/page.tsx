@@ -2,6 +2,7 @@ import { Peralta } from "next/font/google";
 import PreviewLink from "./_components/PreviewLink";
 import Work from "./_components/work/Work";
 import WorkHeader from "./_components/work/WorkHeader";
+import Subdomains from "./_components/work/Subdomains";
 import Socials from "./_components/Socials";
 import ThemeToggle from "./_components/theme/ThemeToggle";
 import PhotoStack from "./_components/PhotoStack";
@@ -145,6 +146,7 @@ export default function Home() {
         {/* Videos stay out of the load reveal (fading a layer with a
             decoding video stutters). */}
         <Work />
+        <Subdomains />
       </section>
       <section aria-labelledby="photos" className="pb-40">
         <WorkHeader id="photos" title="photos" />

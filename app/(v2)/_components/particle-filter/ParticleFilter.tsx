@@ -219,6 +219,9 @@ export default function ParticleFilter() {
     const RING = 3; // px
     const HOVER_TAU = 0.06; // s
     let overClickable = false;
+    // Over a [data-mcl-no-dot] element (the subdomain box, which draws its
+    // own cursor) the dot isn't drawn.
+    let noDot = false;
     let hoverT = 0;
 
     const draw = (dt: number) => {
@@ -229,7 +232,7 @@ export default function ParticleFilter() {
       drawCloud(ctx, { vw, vh, dt, n: mcl.n, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects, covers: open });
 
       arrowBox = { x: 0, y: 0, w: 0, h: 0 };
-      if (!present) {
+      if (!present || noDot) {
         arrowX = arrowY = NaN;
         return;
       }
@@ -397,6 +400,7 @@ export default function ParticleFilter() {
       mouseX = e.clientX;
       mouseY = e.clientY;
       overClickable = !!(e.target as Element | null)?.closest?.(CLICKABLE);
+      noDot = !!(e.target as Element | null)?.closest?.("[data-mcl-no-dot]");
       moved = true;
       if (!present) {
         // Coming back from outside the window: no odometry for the jump.
