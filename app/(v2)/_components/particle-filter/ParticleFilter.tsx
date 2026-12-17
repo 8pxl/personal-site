@@ -178,8 +178,25 @@ export default function ParticleFilter() {
     // a wrong look-alike place, the filter starts over from a uniform spread,
     // like the first load: the kidnapped robot problem.
     let wasAway = false;
+    // The obstacle map. Walking every text node on the page and measuring it
+    // is the expensive part, so it's measured once (cached, with where the
+    // scrolling content was at the time) and a scroll just shifts it. It's
+    // re-measured on resize and fonts loading (mapDirty), at most every
+    // RECOLLECT_MS while scrolling (scroll-scrubbed headings and clips move
+    // on their own) and once scrolling stops. The beams only ever see what's
+    // on screen, so the shifted map is culled to the viewport: far fewer
+    // boxes for every ray cast.
     let mapDirty = true;
+    let mapMoved = false; // scrolled since the map was last placed
     let lastScroll = NaN;
+    let lastScrollAt = 0;
+    let settleRemeasure = false;
+    let lastCollect = -Infinity;
+    const RECOLLECT_MS = 200;
+    const SETTLE_MS = 150;
+    let cached: { all: Rect[]; text: Rect[] } = { all: [], text: [] };
+    let cacheX = 0, cacheY = 0;
+    const visAll: Rect[] = [], visText: Rect[] = [];
     let scattered = false;
     let settled = true; // drawn dots have caught up with the particles
     let moved = false; // pointer moved since the last filter step
@@ -191,6 +208,25 @@ export default function ParticleFilter() {
     let rescatter: { x: number; y: number } | null = null;
     const onKidnap = (e: Event) => {
       rescatter = (e as CustomEvent<{ x: number; y: number }>).detail ?? null;
+    };
+
+    // The cached map, shifted to where the content is now, culled to the
+    // viewport.
+    const placeMap = () => {
+      const o = root?.getBoundingClientRect();
+      const dx = (o?.left ?? 0) - cacheX, dy = (o?.top ?? 0) - cacheY;
+      const cull = (src: Rect[], out: Rect[]) => {
+        out.length = 0;
+        for (const r of src) {
+          const top = r.top + dy, bottom = r.bottom + dy, left = r.left + dx, right = r.right + dx;
+          if (bottom < 0 || top > vh || right < 0 || left > vw) continue;
+          out.push({ left, top, right, bottom });
+        }
+      };
+      cull(cached.all, visAll);
+      cull(cached.text, visText);
+      world.build(vw, vh, visAll);
+      textRects = visText;
     };
 
     const resize = () => {
@@ -290,13 +326,19 @@ export default function ParticleFilter() {
       if (!everPresent) return;
       const dt = Math.min(deltaMs / 1000, 0.05);
 
+      const now = performance.now();
       const scroll = ScrollSmoother.get()?.scrollTop() ?? window.scrollY;
       if (scroll !== lastScroll) {
         lastScroll = scroll;
+        mapMoved = true;
+        lastScrollAt = now;
+        settleRemeasure = true;
+      }
+      if (settleRemeasure && now - lastScrollAt > SETTLE_MS) {
+        settleRemeasure = false;
         mapDirty = true;
       }
       // A search keeps stepping even while the cursor is still.
-      const now = performance.now();
       // Kidnapped: start over from a uniform spread (even if the cursor is
       // still).
       if (rescatter && scattered) {
@@ -312,18 +354,21 @@ export default function ParticleFilter() {
         searching = false;
         settled = false;
       }
-      const step = present && (moved || mapDirty || searching);
+      const step = present && (moved || mapDirty || mapMoved || searching);
       if (step || !settled) lastActivity = now;
       const lingering = now - lastActivity < LINGER_MS;
       if (!step && scattered && settled && !lingering) return;
 
       const workStart = performance.now();
-      if (mapDirty) {
-        const obstacles = collectObstacles(root);
-        world.build(vw, vh, obstacles.all);
-        textRects = obstacles.text;
+      if (mapDirty || (mapMoved && now - lastCollect > RECOLLECT_MS)) {
+        cached = collectObstacles(root);
+        const o = root?.getBoundingClientRect();
+        [cacheX, cacheY] = [o?.left ?? 0, o?.top ?? 0];
+        lastCollect = now;
         mapDirty = false;
-      }
+        placeMap();
+      } else if (mapMoved) placeMap();
+      mapMoved = false;
       if (!scattered) {
         mcl.scatter(vw, vh);
         drawX.set(mcl.x);
