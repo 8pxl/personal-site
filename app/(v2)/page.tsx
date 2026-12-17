@@ -10,6 +10,7 @@ import PhotoCarousel from "./_components/photos/PhotoCarousel";
 import WhatIsThis from "./_components/WhatIsThis";
 import HoverNote from "./_components/HoverNote";
 import KidnapWord from "./_components/KidnapWord";
+import Words from "./_components/words/Words";
 
 
 // Display face for the name. Self-hosted by next/font at build time.
@@ -158,7 +159,7 @@ export default function Home() {
       </section>
       <section aria-labelledby="words" className="pb-56">
         <WorkHeader id="words" title="words" />
-        <p className="max-w-xl text-sm leading-relaxed text-fg/70">coming soon</p>
+        <Words limit={5} />
       </section>
     </div>
   );
