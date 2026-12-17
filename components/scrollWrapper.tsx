@@ -56,8 +56,8 @@ export default function ScrollWrapper({ fixed, moving }: scrollWrapperProps) {
   // the smooth value is adjusted in place via smoother.smooth() below.
   //
   // Touch-first devices (phones, tablets) get no ScrollSmoother at all, just
-  // native scrolling: there it would take over touch scrolling
-  // (normalizeScroll) and move the page by transform on every scroll event,
+  // native scrolling: there it would move the page by transform on every
+  // scroll event,
   // which lags behind momentum scrolling and jitters. ScrollTrigger works
   // the same on native scroll, so scroll-scrubbed animations still run.
   useLayoutEffect(() => {
@@ -73,7 +73,11 @@ export default function ScrollWrapper({ fixed, moving }: scrollWrapperProps) {
       : ScrollSmoother.create({
           smooth: window.innerWidth < 650 ? 0 : SMOOTH,
           effects: false,
-          normalizeScroll: true,
+          // No normalizeScroll: it handles every wheel event itself and
+          // cancels the browser's own handling, which also killed the
+          // two-finger swipe to go back / forward (a sideways wheel
+          // gesture). Its job is touch scrolling, and touch devices get no
+          // smoother here anyway.
         });
 
     const mq = window.matchMedia("(max-width: 649px)");
