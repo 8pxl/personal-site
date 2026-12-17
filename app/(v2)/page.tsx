@@ -31,7 +31,7 @@ export default function Home() {
       </div>
       <header className="pt-32">
         <div data-reveal style={reveal(0)} className="flex items-center justify-between gap-6">
-          <h1 className={`${peralta.className} w-fit text-3xl`}>keijay</h1>
+          <h1 className={`${peralta.className} w-fit text-3xl [font-size-adjust:none]`}>keijay</h1>
           <Socials />
         </div>
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">

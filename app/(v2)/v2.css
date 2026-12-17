@@ -27,6 +27,13 @@ html:not([data-theme="dark"]) .theme-icon-dark {
   display: none;
 }
 
+/* Ortica's lowercase is shorter than Inter's (x-height 0.50 vs 0.54 of the
+   font size), so at the same font-size it read small: every size is scaled
+   to Inter's x-height. The name (Peralta) opts out. */
+.v2 {
+  font-size-adjust: 0.543;
+}
+
 /* Touch: no grey/blue flash over whatever's tapped (links and buttons have
    their own hover/press styling). */
 html:has(.v2) {

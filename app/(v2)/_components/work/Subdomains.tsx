@@ -36,8 +36,8 @@ const GO_TAU = 0.5; // s, and getting back up to speed
 // this angular frequency (rad/s); it settles in about 4.7/SNAP_W s.
 const SNAP_W = 9.4; // ~0.5s
 const GAP = 4; // px, between the cursor dot and ".keijay.me"
-// Middle of the x-height below the top of the line box, in em (Inter at
-// line-height 1: baseline ~0.86em, x-height ~0.55em).
+// Middle of the x-height below the top of the line box, in em (Ortica at
+// line-height 1: baseline ~0.86em, x-height ~0.54em after font-size-adjust).
 const X_MID = 0.59;
 const HIT = 6; // px, around a word, for starting to hover it
 const STICKY = 28; // px, around a hovered word and its ".keijay.me", for keeping it
