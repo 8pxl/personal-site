@@ -33,7 +33,7 @@ const STOP_TAU = 0.25; // s, a hovered word slowing to a stop
 const GO_TAU = 0.5; // s, and getting back up to speed
 // ".keijay.me" moving onto a word and back: a critically damped spring,
 // this angular frequency (rad/s); it settles in about 4.7/SNAP_W s.
-const SNAP_W = 2.9; // ~1.6s
+const SNAP_W = 5.2; // ~0.9s
 const HIT = 6; // px, around a word, for starting to hover it
 const STICKY = 28; // px, around a hovered word and its ".keijay.me", for keeping it
 
