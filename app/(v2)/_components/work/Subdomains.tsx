@@ -36,20 +36,18 @@ const GO_TAU = 0.5; // s, and getting back up to speed
 const SNAP_W = 2.9; // ~1.6s
 const HIT = 6; // px, around a word, for starting to hover it
 const STICKY = 28; // px, around a hovered word and its ".keijay.me", for keeping it
-// The period's centre below the top of its line box, in em (Inter at
-// line-height 1: baseline at ~0.86em, the period ~0.12em tall).
-const DOT_Y = 0.8;
 
 type Word = { x: number; y: number; dx: number; dy: number; f: number };
 
 // "things": the keijay.me subdomains, as words bouncing around a box like
-// the DVD logo. Inside the box the filter's cloud and dot are replaced by
-// ".keijay.me", its period on the pointer. Hovering a word brings it to a
-// gradual stop, ".keijay.me" snaps onto its end ("mapped.keijay.me") and the link's
-// preview card opens. Clicking anywhere while a word is hovered opens it.
-// Hover is hit-tested every frame (the words move under a still pointer),
-// so it's driven by data-open, not :hover. Mouse only; on touch the words
-// just bounce and tap through. Reduced motion: the words hold still.
+// the DVD logo. Inside the box the filter's cloud fades out and the cursor
+// is its dot with "keijay.me" after it. Hovering a word brings it to a
+// gradual stop, the dot and "keijay.me" snap onto its end, the dot shrinking
+// to a period ("mapped.keijay.me"), and the link's preview card opens.
+// Clicking anywhere while a word is hovered opens it. Hover is hit-tested
+// every frame (the words move under a still pointer), so it's driven by
+// data-open, not :hover. Mouse only; on touch the words just bounce and tap
+// through. Reduced motion: the words hold still.
 export default function Subdomains() {
   const box = useRef<HTMLDivElement>(null);
   const links = useRef<(HTMLAnchorElement | null)[]>([]);
@@ -164,9 +162,10 @@ export default function Subdomains() {
         ax = px1(words[hover].x) + width(hover);
         ay = px1(words[hover].y);
       } else {
-        const fs = parseFloat(getComputedStyle(sfx).fontSize);
-        ax = px - dot.current!.offsetWidth / 2;
-        ay = py - fs * DOT_Y;
+        // The dot's centre on the pointer.
+        const d = dot.current!;
+        ax = px - (d.offsetLeft + d.offsetWidth / 2);
+        ay = py - (d.offsetTop + d.offsetHeight / 2);
       }
       if (anchor === -2) {
         offX = offY = velX = velY = 0; // just came in: straight onto it
@@ -175,6 +174,7 @@ export default function Subdomains() {
         offY = sy - ay;
       }
       anchor = hover;
+      sfx.toggleAttribute("data-on", hover >= 0);
       if (reduce) {
         offX = offY = velX = velY = 0;
       } else {
@@ -266,9 +266,14 @@ export default function Subdomains() {
       <span
         ref={suffix}
         aria-hidden
-        className="pointer-events-none absolute top-0 left-0 z-10 text-xl leading-none font-medium whitespace-nowrap opacity-0 select-none"
+        className="group/sfx pointer-events-none absolute top-0 left-0 z-10 text-xl leading-none font-medium whitespace-nowrap opacity-0 select-none"
       >
-        <span ref={dot}>.</span>
+        {/* The cursor's dot (8px, like the filter's), sitting on the
+            baseline; on a word it shrinks to a period. */}
+        <span
+          ref={dot}
+          className="mr-[3px] inline-block size-2 rounded-full bg-fg transition-[width,height,margin] duration-300 ease-out group-data-[on]/sfx:mx-[0.06em] group-data-[on]/sfx:size-[0.14em]"
+        />
         <span className="text-fg/45">keijay.me</span>
       </span>
     </div>
