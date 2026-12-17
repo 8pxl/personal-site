@@ -15,6 +15,9 @@ const GAP = "0.5rem";
 // in rows of three (two on phones), the "tiers" layout.
 const FEATURED = 4;
 
+// Whose description shows while nothing is hovered or focused.
+const DEFAULT = 0;
+
 // Scroll (px) between one clip starting to rise and the next. Tighter on
 // narrow screens, where the whole grid is on screen at once and the last clip
 // would otherwise still be faded near the top of it.
@@ -31,7 +34,9 @@ const STAGGER =
 //   stands out. The dim fades on the link, not the <video>, so a decoding
 //   video isn't the layer being faded.
 // - When the pointer (or focus) leaves the section, nothing is active: every
-//   clip is back at full opacity and the description column is empty.
+//   clip is back at full opacity, and the description column shows the
+//   DEFAULT thing's (VEX Robotics), its title in the full text colour (not
+//   the accent, which marks the one being hovered).
 // - All descriptions sit stacked in one grid cell, with only the active one
 //   visible, so the column is as tall as the longest and nothing below jumps.
 // - Each clip links to its project (or the full video when there's no link).
@@ -44,6 +49,8 @@ const STAGGER =
 //   hover dim. Off with reduced motion.
 export default function Work() {
   const [active, setActive] = useState<number | null>(null);
+  // The description on show: the active thing's, else the default's.
+  const shown = active ?? DEFAULT;
   const grid = useRef<HTMLDivElement>(null);
 
   useGSAP(
@@ -126,9 +133,9 @@ export default function Work() {
                 onPointerEnter={(e) => e.pointerType === "mouse" && setActive(i)}
                 onFocus={() => setActive(i)}
                 onClick={() => setActive(i)}
-                aria-pressed={i === active}
+                aria-pressed={i === shown}
                 className={`block py-[3px] text-left [touch-action:manipulation] sm:w-full font-medium transition-colors duration-150 outline-none focus-visible:underline focus-visible:underline-offset-4 ${
-                  i === active ? "text-accent" : "text-fg/40 hover:text-fg/70"
+                  i === active ? "text-accent" : i === shown ? "text-fg" : "text-fg/40 hover:text-fg/70"
                 }`}
               >
                 {w.title}
@@ -140,9 +147,9 @@ export default function Work() {
           {WORK.map((w, i) => (
             <p
               key={w.title}
-              aria-hidden={i !== active}
+              aria-hidden={i !== shown}
               className={`col-start-1 row-start-1 text-sm leading-relaxed text-fg/70 ${
-                i === active ? "" : "invisible"
+                i === shown ? "" : "invisible"
               }`}
             >
               {w.description}
