@@ -291,7 +291,7 @@ export default function Subdomains() {
     // it a stacking context; without it the preview cards would slide under
     // the sections after it.
     <div ref={wrap} className="relative z-20 mt-16">
-      <h3 className="mb-3 font-medium">more websites</h3>
+      <h3 className="mb-4 text-xl font-medium tracking-tight">more websites</h3>
       {/* data-mcl-no-rings: the filter doesn't draw its rings in here. */}
       <div
         ref={box}
