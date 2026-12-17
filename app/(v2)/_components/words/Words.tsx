@@ -3,8 +3,8 @@ import { getWords } from "@/content/words";
 import Clamp from "./Clamp";
 import WordsReveal from "./WordsReveal";
 
-// The "words" feed: entries from content/words/, newest first. Each is a
-// quiet date · kind line, an optional title, then the text with its line
+// The "words" feed: entries from content/words/, newest first. Each is an
+// optional title with a quiet date · kind beside it, then the text with its line
 // breaks and indentation kept (so poems keep their shape).
 // - On the home page (`limit`): the newest few, long ones cut off at 10 lines
 //   with a "more", and a link to the full stream at /words.
@@ -36,11 +36,16 @@ export default function Words({ limit }: { limit?: number }) {
           );
           return (
             <article key={w.slug} data-word>
-              <p className="text-sm text-fg/40">
-                <time dateTime={w.slug.slice(0, 10)}>{fmt.format(w.date).toLowerCase()}</time>
-                {w.kind ? <> · {w.kind}</> : null}
-              </p>
-              {w.title ? <h3 className="mt-2 font-medium">{w.title}</h3> : null}
+              {/* Title on the left, date · kind on the right of the same
+                  line (wrapping under it when there isn't room). Untitled:
+                  just the date line. */}
+              <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                {w.title ? <h3 className="font-medium">{w.title}</h3> : null}
+                <p className="text-sm whitespace-nowrap text-fg/40">
+                  <time dateTime={w.slug.slice(0, 10)}>{fmt.format(w.date).toLowerCase()}</time>
+                  {w.kind ? <> · {w.kind}</> : null}
+                </p>
+              </header>
               <div className="mt-3">{limit ? <Clamp className={leading}>{body}</Clamp> : body}</div>
             </article>
           );
