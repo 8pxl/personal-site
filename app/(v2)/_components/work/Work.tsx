@@ -35,8 +35,8 @@ const STAGGER =
 //   video isn't the layer being faded.
 // - When the pointer (or focus) leaves the section, nothing is active: every
 //   clip is back at full opacity, and the description column shows the
-//   DEFAULT thing's (VEX Robotics), its title in the full text colour (not
-//   the accent, which marks the one being hovered).
+//   DEFAULT thing's (VEX Robotics), its title in the accent like a hovered
+//   one.
 // - All descriptions sit stacked in one grid cell, with only the active one
 //   visible, so the column is as tall as the longest and nothing below jumps.
 // - Each clip links to its project (or the full video when there's no link).
@@ -135,7 +135,7 @@ export default function Work() {
                 onClick={() => setActive(i)}
                 aria-pressed={i === shown}
                 className={`block py-[3px] text-left [touch-action:manipulation] sm:w-full font-medium transition-colors duration-150 outline-none focus-visible:underline focus-visible:underline-offset-4 ${
-                  i === active ? "text-accent" : i === shown ? "text-fg" : "text-fg/40 hover:text-fg/70"
+                  i === shown ? "text-accent" : "text-fg/40 hover:text-fg/70"
                 }`}
               >
                 {w.title}
