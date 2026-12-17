@@ -31,8 +31,11 @@ const SPEED = 70; // px/s, along each axis
 const MARGIN = 12; // px, from the box's edges to where the words bounce
 const STOP_TAU = 0.25; // s, a hovered word slowing to a stop
 const GO_TAU = 0.5; // s, and getting back up to speed
-const SNAP_TAU = 0.06; // s, ".keijay.me" moving onto a word and back
-const HIT = 6; // px, around a word, for hovering it
+// ".keijay.me" moving onto a word and back: a critically damped spring,
+// this angular frequency (rad/s); it settles in about 4.7/SNAP_W s.
+const SNAP_W = 5.5;
+const HIT = 6; // px, around a word, for starting to hover it
+const STICKY = 28; // px, around a hovered word and its ".keijay.me", for keeping it
 // The period's centre below the top of its line box, in em (Inter at
 // line-height 1: baseline at ~0.86em, the period ~0.12em tall).
 const DOT_Y = 0.8;
@@ -68,10 +71,15 @@ export default function Subdomains() {
       dy: Math.random() < 0.5 ? -1 : 1,
       f: 1,
     }));
+    // Drawn on whole device pixels, with a plain 2D transform: no layer
+    // promotion, so the text is painted crisp where it stands rather than
+    // resampled (blurry) between pixels.
+    const dpr = window.devicePixelRatio || 1;
+    const px1 = (v: number) => Math.round(v * dpr) / dpr;
     const place = () =>
       words.forEach((w, i) => {
         const a = links.current[i];
-        if (a) a.style.transform = `translate3d(${w.x}px, ${w.y}px, 0)`;
+        if (a) a.style.transform = `translate(${px1(w.x)}px, ${px1(w.y)}px)`;
       });
     place();
 
@@ -85,10 +93,13 @@ export default function Subdomains() {
     window.addEventListener("pointermove", onMove, { passive: true });
     document.documentElement.addEventListener("pointerleave", onLeave);
 
-    // ".keijay.me": where it's drawn, and (when it's following the pointer)
-    // how far it still is from where it should be, easing to nothing.
-    let sx = NaN, sy = NaN, offX = 0, offY = 0;
-    let attached = false;
+    // ".keijay.me" is drawn at its anchor (the pointer, or the hovered
+    // word's end) plus an offset that a critically damped spring pulls to
+    // zero. Switching anchors keeps it where it is (the offset takes up the
+    // difference) and the spring carries it over.
+    let offX = 0, offY = 0, velX = 0, velY = 0;
+    let anchor = -2; // hovered word, -1 for the pointer, -2 when hidden
+    let sx = 0, sy = 0;
 
     const setActive = (i: number) => {
       if (i === active.current) return;
@@ -107,17 +118,19 @@ export default function Subdomains() {
       const px = mx - r.left - el.clientLeft, py = my - r.top - el.clientTop;
       const inside = fine.matches && px >= 0 && py >= 0 && px <= W && py <= H;
       const sw = sfx.offsetWidth;
+      const width = (i: number) => links.current[i]!.getBoundingClientRect().width;
 
-      // Which word is hovered: the one under the pointer, keeping the one
-      // already hovered while the pointer is on it or its ".keijay.me".
+      // Which word is hovered: the one under the pointer. The hovered one
+      // keeps it while the pointer is anywhere near it or its ".keijay.me"
+      // (it slides a little as it stops, and shouldn't slide out from under
+      // the pointer and start up again).
       let hover = -1;
       if (inside) {
         const hit = (i: number, extra: number, pad: number) => {
-          const a = links.current[i]!;
           const w = words[i];
-          return px >= w.x - pad && px <= w.x + a.offsetWidth + extra + pad && py >= w.y - pad && py <= w.y + a.offsetHeight + pad;
+          return px >= w.x - pad && px <= w.x + width(i) + extra + pad && py >= w.y - pad && py <= w.y + links.current[i]!.offsetHeight + pad;
         };
-        if (active.current >= 0 && hit(active.current, sw, HIT * 2)) hover = active.current;
+        if (active.current >= 0 && hit(active.current, sw, STICKY)) hover = active.current;
         else hover = words.findIndex((_, i) => hit(i, 0, HIT));
       }
       setActive(hover);
@@ -126,10 +139,11 @@ export default function Subdomains() {
         const a = links.current[i]!;
         const target = reduce || i === hover ? 0 : 1;
         w.f += (target - w.f) * (1 - Math.exp(-dt / (target < w.f ? STOP_TAU : GO_TAU)));
+        if (w.f < 0.002 && target === 0) w.f = 0;
         const step = SPEED * w.f * dt;
         w.x += w.dx * step;
         w.y += w.dy * step;
-        const maxX = W - a.offsetWidth - MARGIN, maxY = H - a.offsetHeight - MARGIN;
+        const maxX = W - width(i) - MARGIN, maxY = H - a.offsetHeight - MARGIN;
         if (w.x < MARGIN) [w.x, w.dx] = [MARGIN, 1];
         else if (w.x > maxX) [w.x, w.dx] = [Math.max(MARGIN, maxX), -1];
         if (w.y < MARGIN) [w.y, w.dy] = [MARGIN, 1];
@@ -137,34 +151,47 @@ export default function Subdomains() {
       });
       place();
 
-      // ".keijay.me": on the hovered word's end, or with its period on the
-      // pointer.
       sfx.style.opacity = inside ? "1" : "0";
       if (!inside) {
-        sx = NaN;
-        attached = false;
+        anchor = -2;
         return;
       }
-      const fs = parseFloat(getComputedStyle(sfx).fontSize);
-      const freeX = px - dot.current!.offsetWidth / 2, freeY = py - fs * DOT_Y;
-      const k = reduce ? 1 : 1 - Math.exp(-dt / SNAP_TAU);
+      // Its anchor: the hovered word's end (from where the word is drawn,
+      // so the two never wobble against each other), or the period on the
+      // pointer.
+      let ax: number, ay: number;
       if (hover >= 0) {
-        const w = words[hover];
-        const tx = w.x + links.current[hover]!.offsetWidth, ty = w.y;
-        if (Number.isNaN(sx)) [sx, sy] = [tx, ty];
-        sx += (tx - sx) * k;
-        sy += (ty - sy) * k;
-        attached = true;
+        ax = px1(words[hover].x) + width(hover);
+        ay = px1(words[hover].y);
       } else {
-        if (attached) [offX, offY] = [sx - freeX, sy - freeY];
-        else if (Number.isNaN(sx)) offX = offY = 0;
-        attached = false;
-        offX *= 1 - k;
-        offY *= 1 - k;
-        sx = freeX + offX;
-        sy = freeY + offY;
+        const fs = parseFloat(getComputedStyle(sfx).fontSize);
+        ax = px - dot.current!.offsetWidth / 2;
+        ay = py - fs * DOT_Y;
       }
-      sfx.style.transform = `translate3d(${sx}px, ${sy}px, 0)`;
+      if (anchor === -2) {
+        offX = offY = velX = velY = 0; // just came in: straight onto it
+      } else if (anchor !== hover) {
+        offX = sx - ax;
+        offY = sy - ay;
+      }
+      anchor = hover;
+      if (reduce) {
+        offX = offY = velX = velY = 0;
+      } else {
+        // Semi-implicit Euler, in small steps for stability.
+        const n = Math.ceil(dt / 0.004);
+        const h = dt / n;
+        for (let j = 0; j < n; j++) {
+          velX += (-SNAP_W * SNAP_W * offX - 2 * SNAP_W * velX) * h;
+          velY += (-SNAP_W * SNAP_W * offY - 2 * SNAP_W * velY) * h;
+          offX += velX * h;
+          offY += velY * h;
+        }
+        if (Math.abs(offX) + Math.abs(offY) < 0.05 && Math.abs(velX) + Math.abs(velY) < 0.5) offX = offY = velX = velY = 0;
+      }
+      sx = ax + offX;
+      sy = ay + offY;
+      sfx.style.transform = `translate(${px1(sx)}px, ${px1(sy)}px)`;
     };
 
     // Only while the box is on screen.
@@ -211,7 +238,7 @@ export default function Subdomains() {
           href={s.href}
           target="_blank"
           rel="noreferrer"
-          className="group absolute top-0 left-0 data-[open]:z-30 text-xl leading-none font-medium whitespace-nowrap text-fg outline-none will-change-transform"
+          className="group absolute top-0 left-0 data-[open]:z-30 text-xl leading-none font-medium whitespace-nowrap text-fg outline-none"
         >
           <span className="decoration-fg/30 underline-offset-4 group-focus-visible:underline group-data-[open]:underline">
             {s.name}
