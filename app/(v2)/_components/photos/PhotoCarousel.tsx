@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -41,6 +41,24 @@ const FIRST =
 // scroll push or glide; dragging still tracks 1:1.
 export default function PhotoCarousel() {
   const revealRef = useRef<HTMLDivElement>(null);
+  // The photos load once the carousel is within a screen of the viewport.
+  // It sits far down the page, but close enough that the browser's own lazy
+  // loading fetched and decoded all of them (~3MB) with the first paint.
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = revealRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        setNear(true);
+        io.disconnect();
+      },
+      { rootMargin: "100% 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const trackRef = useRef<HTMLDivElement>(null);
   const frames = useRef<(HTMLButtonElement | null)[]>([]);
   const inners = useRef<(HTMLDivElement | null)[]>([]);
@@ -334,7 +352,7 @@ export default function PhotoCarousel() {
               className="absolute inset-y-0"
               style={{ left: `${(-PARALLAX / 2) * 100}%`, width: `${(1 + PARALLAX) * 100}%` }}
             >
-              <Image src={p.src} alt="" fill sizes={PHOTO_SIZES} draggable={false} className="v2-carousel-img object-cover" />
+              {near && <Image src={p.src} alt="" fill sizes={PHOTO_SIZES} draggable={false} className="v2-carousel-img object-cover" />}
             </div>
           </button>
         ))}
