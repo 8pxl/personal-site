@@ -2,6 +2,10 @@
 
 import Image from "next/image";
 import { useLayoutEffect, useRef } from "react";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
+import { HEADING_SCROLL } from "./WorkHeader";
 import { Badge } from "../PreviewLink";
 import { cursorDot } from "../particle-filter/cursor";
 
@@ -253,6 +257,28 @@ export default function Subdomains() {
     };
   }, []);
 
+  // The box rises and fades in with scroll like the headings and clips
+  // (scrubbed, on its own position). Off with reduced motion.
+  useGSAP(() => {
+    gsap.registerPlugin(ScrollTrigger);
+    const mm = gsap.matchMedia();
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
+      gsap.from(box.current, {
+        scrollTrigger: {
+          trigger: box.current,
+          start: HEADING_SCROLL.start,
+          end: `+=${HEADING_SCROLL.distance}`,
+          scrub: true,
+          invalidateOnRefresh: true,
+        },
+        autoAlpha: 0,
+        y: HEADING_SCROLL.y,
+        ease: HEADING_SCROLL.ease,
+      });
+    });
+    return () => mm.revert();
+  });
+
   // Clicking off the word itself (on its ".keijay.me") while it's hovered.
   const onClick = (e: React.MouseEvent) => {
     const a = links.current[active.current];
@@ -265,7 +291,10 @@ export default function Subdomains() {
       ref={box}
       data-mcl-no-rings=""
       onClick={onClick}
-      className="relative mt-16 h-56 rounded-2xl border border-fg/10 sm:h-64"
+      // z-20: the scroll tween leaves a transform on the box, which makes it
+      // a stacking context; without this the preview cards would slide under
+      // the sections after it.
+      className="relative z-20 mt-16 h-56 rounded-2xl border border-fg/10 sm:h-64"
     >
       {SITES.map((s, i) => (
         <a
