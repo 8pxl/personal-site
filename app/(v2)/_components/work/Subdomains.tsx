@@ -73,15 +73,18 @@ export default function Subdomains() {
       dy: Math.random() < 0.5 ? -1 : 1,
       f: 1,
     }));
-    // Drawn on whole device pixels, with a plain 2D transform: no layer
-    // promotion, so the text is painted crisp where it stands rather than
-    // resampled (blurry) between pixels.
+    // A plain 2D transform, not a promoted layer (will-change), which got
+    // resampled between pixels and blurred the text. Moving, positions are
+    // fractional, so the motion is even (rounding every frame made uneven
+    // steps, a visible judder at low speed); at rest they're snapped to whole
+    // device pixels.
     const dpr = window.devicePixelRatio || 1;
     const px1 = (v: number) => Math.round(v * dpr) / dpr;
     const place = () =>
       words.forEach((w, i) => {
         const a = links.current[i];
-        if (a) a.style.transform = `translate(${px1(w.x)}px, ${px1(w.y)}px)`;
+        const x = w.f === 0 ? px1(w.x) : w.x, y = w.f === 0 ? px1(w.y) : w.y;
+        if (a) a.style.transform = `translate(${x}px, ${y}px)`;
       });
     place();
 
@@ -115,16 +118,20 @@ export default function Subdomains() {
       raf = requestAnimationFrame(frame);
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
+      // All layout reads first, before this frame's writes, so none of them
+      // forces a synchronous style/layout pass.
       const W = el.clientWidth, H = el.clientHeight;
       const r = el.getBoundingClientRect();
+      const ws = links.current.map((a) => a!.getBoundingClientRect().width);
+      const hs = links.current.map((a) => a!.offsetHeight);
+      const sw = sfx.offsetWidth;
+      const fs = parseFloat(getComputedStyle(sfx).fontSize);
       const ox = r.left + el.clientLeft, oy = r.top + el.clientTop;
       // Inside: by the real pointer. Hover: by the filter's dot, which is
       // what's shown (the real pointer if it isn't drawn).
       const inside = fine.matches && mx >= ox && my >= oy && mx <= ox + W && my <= oy + H;
       const shown = !Number.isNaN(cursorDot.x);
       const px = (shown ? cursorDot.x : mx) - ox, py = (shown ? cursorDot.y : my) - oy;
-      const sw = sfx.offsetWidth;
-      const width = (i: number) => links.current[i]!.getBoundingClientRect().width;
 
       // Which word is hovered: the one under the dot. The hovered one
       // keeps it while the dot is anywhere near it or its ".keijay.me"
@@ -134,7 +141,7 @@ export default function Subdomains() {
       if (inside) {
         const hit = (i: number, extra: number, pad: number) => {
           const w = words[i];
-          return px >= w.x - pad && px <= w.x + width(i) + extra + pad && py >= w.y - pad && py <= w.y + links.current[i]!.offsetHeight + pad;
+          return px >= w.x - pad && px <= w.x + ws[i] + extra + pad && py >= w.y - pad && py <= w.y + hs[i] + pad;
         };
         if (active.current >= 0 && hit(active.current, sw, STICKY)) hover = active.current;
         else hover = words.findIndex((_, i) => hit(i, 0, HIT));
@@ -142,14 +149,13 @@ export default function Subdomains() {
       setActive(hover);
 
       words.forEach((w, i) => {
-        const a = links.current[i]!;
         const target = reduce || i === hover ? 0 : 1;
         w.f += (target - w.f) * (1 - Math.exp(-dt / (target < w.f ? STOP_TAU : GO_TAU)));
         if (w.f < 0.002 && target === 0) w.f = 0;
         const step = SPEED * w.f * dt;
         w.x += w.dx * step;
         w.y += w.dy * step;
-        const maxX = W - width(i) - MARGIN, maxY = H - a.offsetHeight - MARGIN;
+        const maxX = W - ws[i] - MARGIN, maxY = H - hs[i] - MARGIN;
         if (w.x < MARGIN) [w.x, w.dx] = [MARGIN, 1];
         else if (w.x > maxX) [w.x, w.dx] = [Math.max(MARGIN, maxX), -1];
         if (w.y < MARGIN) [w.y, w.dy] = [MARGIN, 1];
@@ -162,15 +168,14 @@ export default function Subdomains() {
         anchor = -2;
         return;
       }
-      // Its anchor: the hovered word's end (from where the word is drawn,
-      // so the two never wobble against each other), or just right of the
-      // cursor dot, centred on it.
+      // Its anchor: the hovered word's end, or just right of the cursor dot,
+      // centred on it.
       let ax: number, ay: number;
       if (hover >= 0) {
-        ax = px1(words[hover].x) + width(hover);
-        ay = px1(words[hover].y);
+        const w = words[hover];
+        ax = (w.f === 0 ? px1(w.x) : w.x) + ws[hover];
+        ay = w.f === 0 ? px1(w.y) : w.y;
       } else {
-        const fs = parseFloat(getComputedStyle(sfx).fontSize);
         ax = px + (shown ? cursorDot.r : 4) + GAP;
         ay = py - fs * X_MID;
       }
@@ -198,7 +203,9 @@ export default function Subdomains() {
       }
       sx = ax + offX;
       sy = ay + offY;
-      sfx.style.transform = `translate(${px1(sx)}px, ${px1(sy)}px)`;
+      // Snapped like the words once it's settled on one that's stopped.
+      const still = hover >= 0 && words[hover].f === 0 && offX === 0 && offY === 0;
+      sfx.style.transform = still ? `translate(${px1(sx)}px, ${px1(sy)}px)` : `translate(${sx}px, ${sy}px)`;
     };
 
     // Only while the box is on screen.
