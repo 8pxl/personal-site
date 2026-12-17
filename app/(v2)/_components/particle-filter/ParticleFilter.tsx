@@ -174,7 +174,7 @@ export default function ParticleFilter() {
     let searching = false;
     // The window lost focus (another window or tab). The cursor can come back
     // anywhere (cmd-tab, then a click into the page), so instead of searching
-    // outward from the old spot, which with three readings often locked onto
+    // outward from the old spot, which with so few readings often locked onto
     // a wrong look-alike place, the filter starts over from a uniform spread,
     // like the first load: the kidnapped robot problem.
     let wasAway = false;

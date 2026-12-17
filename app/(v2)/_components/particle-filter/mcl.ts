@@ -15,9 +15,9 @@
 // No allocation per frame.
 
 // Beam directions: `beams.n` of them, evenly spread starting at 0 (right).
-// Three by default, 120 degrees apart: on this page it locks on everywhere
-// (two beams settle confidently on mirror-image spots) but more hesitantly
-// than four, so the search shows.
+// Four by default: right, down, left, up. They lock on faster and more
+// firmly than three (120 degrees apart, which had nothing pointing straight
+// down or up), and axis-aligned beams take the fast path in World.raycast.
 export const MAX_BEAMS = 16;
 // Snapped so cos(PI / 2) is exactly 0, not 6e-17: axis-aligned beams then
 // take the fast path in World.raycast.
@@ -31,7 +31,7 @@ function setBeams(n: number) {
     beams.sin[b] = snap(Math.sin(a));
   }
 }
-setBeams(3);
+setBeams(4);
 
 // ---- random numbers ----------------------------------------------------------
 // xorshift32 plus a precomputed table of standard normals: a few ns per draw.
