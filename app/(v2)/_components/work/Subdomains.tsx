@@ -40,6 +40,7 @@ const GAP = 4; // px, between the cursor dot and ".keijay.me"
 // line-height 1: baseline ~0.86em, x-height ~0.54em after font-size-adjust).
 const X_MID = 0.59;
 const HIT = 6; // px, around a word, for starting to hover it
+const BUMP = 4; // px, how close two words get before they bounce apart
 const STICKY = 28; // px, around a hovered word and its ".keijay.me", for keeping it
 
 type Word = { x: number; y: number; dx: number; dy: number; f: number };
@@ -49,6 +50,7 @@ type Word = { x: number; y: number; dx: number; dy: number; f: number };
 // ".keijay.me" rides beside its cursor dot. When the dot is on a word, the
 // word comes to a gradual stop, ".keijay.me" snaps onto its end
 // ("mapped.keijay.me") and the link's preview card opens.
+// The words also bounce off each other.
 // Clicking anywhere while a word is hovered opens it. Hover is hit-tested
 // every frame (the words move under a still pointer), so it's driven by
 // data-open, not :hover. Mouse only; on touch the words just bounce and tap
@@ -147,6 +149,28 @@ export default function Subdomains() {
         else hover = words.findIndex((_, i) => hit(i, 0, HIT));
       }
       setActive(hover);
+
+      // The words bounce off each other: while two overlap, each heads away
+      // from the other along the axis they overlap least on (the side they
+      // touched on). Only headings change, never positions, so nothing
+      // jumps. A hovered word counts with its ".keijay.me", and being
+      // stopped, works as a wall.
+      for (let i = 0; i < words.length; i++) {
+        for (let j = i + 1; j < words.length; j++) {
+          const a = words[i], b = words[j];
+          const aw = ws[i] + (i === hover ? sw : 0), bw = ws[j] + (j === hover ? sw : 0);
+          const ox = Math.min(a.x + aw, b.x + bw) - Math.max(a.x, b.x) + BUMP;
+          const oy = Math.min(a.y + hs[i], b.y + hs[j]) - Math.max(a.y, b.y) + BUMP;
+          if (ox <= 0 || oy <= 0) continue;
+          if (ox < oy) {
+            a.dx = a.x + aw / 2 < b.x + bw / 2 ? -1 : 1;
+            b.dx = -a.dx;
+          } else {
+            a.dy = a.y + hs[i] / 2 < b.y + hs[j] / 2 ? -1 : 1;
+            b.dy = -a.dy;
+          }
+        }
+      }
 
       words.forEach((w, i) => {
         const target = reduce || i === hover ? 0 : 1;
