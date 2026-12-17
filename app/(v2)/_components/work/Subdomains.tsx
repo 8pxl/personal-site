@@ -181,6 +181,7 @@ export default function Subdomains() {
         offY = sy - ay;
       }
       anchor = hover;
+      sfx.toggleAttribute("data-on", hover >= 0);
       if (reduce) {
         offX = offY = velX = velY = 0;
       } else {
@@ -272,7 +273,9 @@ export default function Subdomains() {
       <span
         ref={suffix}
         aria-hidden
-        className="pointer-events-none absolute top-0 left-0 z-10 text-xl leading-none font-medium whitespace-nowrap text-fg/45 opacity-0 select-none"
+        // Fades in and out with the pointer entering and leaving the box;
+        // underlined with the word it's on (data-on).
+        className="pointer-events-none absolute top-0 left-0 z-10 text-xl leading-none font-medium whitespace-nowrap text-fg/45 decoration-fg/30 underline-offset-4 opacity-0 transition-opacity duration-300 ease-out select-none data-[on]:underline"
       >
         .keijay.me
       </span>
