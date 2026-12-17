@@ -12,12 +12,14 @@ import path from "node:path";
 //   the first line
 //   the second line
 //
-// Both keys are optional; with neither, the file is just the text.
+// All keys are optional; with none, the file is just the text.
+// `hidden: true` keeps the file but leaves the entry off the site.
 export type Word = {
   slug: string;
   date: Date;
   kind?: string;
   title?: string;
+  hidden?: boolean;
   body: string;
 };
 
@@ -29,6 +31,7 @@ export function getWords(): Word[] {
     .readdirSync(DIR)
     .filter((f) => /^\d{4}-\d{2}-\d{2}.*\.txt$/.test(f))
     .map((f) => parse(f, fs.readFileSync(path.join(DIR, f), "utf8")))
+    .filter((w) => !w.hidden)
     .sort((a, b) => b.date.getTime() - a.date.getTime() || b.slug.localeCompare(a.slug));
 }
 
@@ -39,7 +42,7 @@ function parse(file: string, raw: string): Word {
   const meta: Record<string, string> = {};
   // Header: leading `key: value` lines, ended by a blank line.
   let i = 0;
-  while (i < lines.length && /^(kind|title):/i.test(lines[i])) {
+  while (i < lines.length && /^(kind|title|hidden):/i.test(lines[i])) {
     const [key, ...rest] = lines[i].split(":");
     meta[key.trim().toLowerCase()] = rest.join(":").trim();
     i++;
@@ -50,6 +53,7 @@ function parse(file: string, raw: string): Word {
     date: new Date(y, m - 1, d),
     kind: meta.kind || undefined,
     title: meta.title || undefined,
+    hidden: meta.hidden === "true" || undefined,
     body: lines.slice(i).join("\n").trim(),
   };
 }

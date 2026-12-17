@@ -1,3 +1,4 @@
 kind: belief
+hidden: true
 
 i've started to distinguish between things that are hard and things that are simply demanding. i feel everything that can be decomposed into a list of concrete subproblems is not "hard". becoming a neurosurgeon is intellectually demanding, yes, but it's not hard—the path forward is known. becoming a professional athlete is hard. becoming a successful founder is hard.
