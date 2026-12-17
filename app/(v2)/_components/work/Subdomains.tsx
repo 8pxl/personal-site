@@ -43,9 +43,9 @@ const DOT_Y = 0.8;
 type Word = { x: number; y: number; dx: number; dy: number; f: number };
 
 // "things": the keijay.me subdomains, as words bouncing around a box like
-// the DVD logo. Inside the box the filter's dot is replaced by a period on the
-// pointer. Hovering a word brings it to a gradual
-// stop, ".keijay.me" snaps onto its end ("mapped.keijay.me") and the link's
+// the DVD logo. Inside the box the filter's cloud and dot are replaced by
+// ".keijay.me", its period on the pointer. Hovering a word brings it to a
+// gradual stop, ".keijay.me" snaps onto its end ("mapped.keijay.me") and the link's
 // preview card opens. Clicking anywhere while a word is hovered opens it.
 // Hover is hit-tested every frame (the words move under a still pointer),
 // so it's driven by data-open, not :hover. Mouse only; on touch the words
@@ -175,7 +175,6 @@ export default function Subdomains() {
         offY = sy - ay;
       }
       anchor = hover;
-      sfx.toggleAttribute("data-on", hover >= 0);
       if (reduce) {
         offX = offY = velX = velY = 0;
       } else {
@@ -267,11 +266,10 @@ export default function Subdomains() {
       <span
         ref={suffix}
         aria-hidden
-        className="group/sfx pointer-events-none absolute top-0 left-0 z-10 text-xl leading-none font-medium whitespace-nowrap opacity-0 select-none"
+        className="pointer-events-none absolute top-0 left-0 z-10 text-xl leading-none font-medium whitespace-nowrap opacity-0 select-none"
       >
         <span ref={dot}>.</span>
-        {/* Only on a hovered word; the pointer is just the period. */}
-        <span className="text-fg/45 opacity-0 transition-opacity duration-300 ease-out group-data-[on]/sfx:opacity-100">keijay.me</span>
+        <span className="text-fg/45">keijay.me</span>
       </span>
     </div>
   );

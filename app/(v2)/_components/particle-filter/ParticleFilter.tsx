@@ -220,7 +220,7 @@ export default function ParticleFilter() {
     const HOVER_TAU = 0.06; // s
     let overClickable = false;
     // Over a [data-mcl-no-dot] element (the subdomain box, which draws its
-    // own cursor) the dot isn't drawn.
+    // own cursor) the dot isn't drawn and the cloud fades out.
     let noDot = false;
     let hoverT = 0;
 
@@ -400,7 +400,9 @@ export default function ParticleFilter() {
       mouseX = e.clientX;
       mouseY = e.clientY;
       overClickable = !!(e.target as Element | null)?.closest?.(CLICKABLE);
-      noDot = !!(e.target as Element | null)?.closest?.("[data-mcl-no-dot]");
+      const nd = !!(e.target as Element | null)?.closest?.("[data-mcl-no-dot]");
+      if (nd !== noDot) canvas.style.opacity = nd ? "0" : "";
+      noDot = nd;
       moved = true;
       if (!present) {
         // Coming back from outside the window: no odometry for the jump.
@@ -496,5 +498,5 @@ export default function ParticleFilter() {
 
   // Above the whole page, so the cloud shows over photos and video; it's
   // partly erased behind text (see knockOutText in draw.ts).
-  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed top-0 left-0 z-10" />;
+  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed top-0 left-0 z-10 transition-opacity duration-200 ease-out" />;
 }
