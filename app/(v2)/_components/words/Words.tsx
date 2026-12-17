@@ -49,6 +49,8 @@ export default function Words({ limit }: { limit?: number }) {
       {limit ? (
         <Link
           href="/words"
+          // Fetched ahead (the whole page), so it opens at once.
+          prefetch
           data-word
           className="mt-20 inline-block text-sm underline decoration-fg/30 underline-offset-4 transition-colors hover:decoration-fg"
         >

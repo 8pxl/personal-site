@@ -11,6 +11,7 @@ export default function WordsPage() {
     <div className="min-h-screen px-6 pt-32 pb-56 sm:px-[15vw] lg:px-[27vw]">
       <Link
         href="/"
+        prefetch
         className="text-sm text-fg/50 underline decoration-fg/30 underline-offset-4 transition-colors hover:text-fg hover:decoration-fg"
       >
         ← home
