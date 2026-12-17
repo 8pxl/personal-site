@@ -60,6 +60,7 @@ type Word = { x: number; y: number; dx: number; dy: number; f: number };
 // data-open, not :hover. Mouse only; on touch the words just bounce and tap
 // through. Reduced motion: the words hold still.
 export default function Subdomains() {
+  const wrap = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const links = useRef<(HTMLAnchorElement | null)[]>([]);
   const suffix = useRef<HTMLSpanElement>(null);
@@ -257,15 +258,15 @@ export default function Subdomains() {
     };
   }, []);
 
-  // The box rises and fades in with scroll like the headings and clips
-  // (scrubbed, on its own position). Off with reduced motion.
+  // The subheader and box rise and fade in with scroll like the headings and
+  // clips (scrubbed, on their own position). Off with reduced motion.
   useGSAP(() => {
     gsap.registerPlugin(ScrollTrigger);
     const mm = gsap.matchMedia();
     mm.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap.from(box.current, {
+      gsap.from(wrap.current, {
         scrollTrigger: {
-          trigger: box.current,
+          trigger: wrap.current,
           start: HEADING_SCROLL.start,
           end: `+=${HEADING_SCROLL.distance}`,
           scrub: true,
@@ -286,16 +287,18 @@ export default function Subdomains() {
   };
 
   return (
-    // data-mcl-no-rings: the filter doesn't draw its rings in here.
-    <div
-      ref={box}
-      data-mcl-no-rings=""
-      onClick={onClick}
-      // z-20: the scroll tween leaves a transform on the box, which makes it
-      // a stacking context; without this the preview cards would slide under
-      // the sections after it.
-      className="relative z-20 mt-16 h-56 rounded-2xl border border-fg/10 sm:h-64"
-    >
+    // z-20: the scroll tween leaves a transform on this wrapper, which makes
+    // it a stacking context; without it the preview cards would slide under
+    // the sections after it.
+    <div ref={wrap} className="relative z-20 mt-16">
+      <h3 className="mb-3 font-medium">more websites</h3>
+      {/* data-mcl-no-rings: the filter doesn't draw its rings in here. */}
+      <div
+        ref={box}
+        data-mcl-no-rings=""
+        onClick={onClick}
+        className="relative h-56 rounded-2xl border border-fg/10 sm:h-64"
+      >
       {SITES.map((s, i) => (
         <a
           key={s.name}
@@ -339,6 +342,7 @@ export default function Subdomains() {
       >
         .keijay.me
       </span>
+      </div>
     </div>
   );
 }
