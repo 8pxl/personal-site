@@ -33,7 +33,7 @@ const STOP_TAU = 0.25; // s, a hovered word slowing to a stop
 const GO_TAU = 0.5; // s, and getting back up to speed
 // ".keijay.me" moving onto a word and back: a critically damped spring,
 // this angular frequency (rad/s); it settles in about 4.7/SNAP_W s.
-const SNAP_W = 5.5;
+const SNAP_W = 2.9; // ~1.6s
 const HIT = 6; // px, around a word, for starting to hover it
 const STICKY = 28; // px, around a hovered word and its ".keijay.me", for keeping it
 // The period's centre below the top of its line box, in em (Inter at
@@ -43,8 +43,8 @@ const DOT_Y = 0.8;
 type Word = { x: number; y: number; dx: number; dy: number; f: number };
 
 // "things": the keijay.me subdomains, as words bouncing around a box like
-// the DVD logo. Inside the box the filter's dot is replaced by ".keijay.me",
-// its period where the pointer is. Hovering a word brings it to a gradual
+// the DVD logo. Inside the box the filter's dot is replaced by a period on the
+// pointer. Hovering a word brings it to a gradual
 // stop, ".keijay.me" snaps onto its end ("mapped.keijay.me") and the link's
 // preview card opens. Clicking anywhere while a word is hovered opens it.
 // Hover is hit-tested every frame (the words move under a still pointer),
@@ -175,6 +175,7 @@ export default function Subdomains() {
         offY = sy - ay;
       }
       anchor = hover;
+      sfx.toggleAttribute("data-on", hover >= 0);
       if (reduce) {
         offX = offY = velX = velY = 0;
       } else {
@@ -266,10 +267,11 @@ export default function Subdomains() {
       <span
         ref={suffix}
         aria-hidden
-        className="pointer-events-none absolute top-0 left-0 z-10 text-xl leading-none font-medium whitespace-nowrap opacity-0 select-none"
+        className="group/sfx pointer-events-none absolute top-0 left-0 z-10 text-xl leading-none font-medium whitespace-nowrap opacity-0 select-none"
       >
         <span ref={dot}>.</span>
-        <span className="text-fg/45">keijay.me</span>
+        {/* Only on a hovered word; the pointer is just the period. */}
+        <span className="text-fg/45 opacity-0 transition-opacity duration-300 ease-out group-data-[on]/sfx:opacity-100">keijay.me</span>
       </span>
     </div>
   );
