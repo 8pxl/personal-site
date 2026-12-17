@@ -5,6 +5,7 @@ import { gsap } from "gsap";
 import { ScrollSmoother } from "gsap/ScrollSmoother";
 import { MAX_BEAMS, beams, Mcl, World, gauss, type Rect } from "./mcl";
 import { drawCloud, LINGER_MS } from "./draw";
+import { cursorDot } from "./cursor";
 
 const PARTICLES = 1500;
 // How far the range beams reach, px; past it a beam reads "no return".
@@ -219,9 +220,9 @@ export default function ParticleFilter() {
     const RING = 3; // px
     const HOVER_TAU = 0.06; // s
     let overClickable = false;
-    // Over a [data-mcl-no-dot] element (the subdomain box, which draws its
-    // own cursor) the dot isn't drawn and the cloud fades out.
-    let noDot = false;
+    // Over a [data-mcl-no-rings] element (the subdomain box) the rings
+    // (contours) aren't drawn.
+    let noRings = false;
     let hoverT = 0;
 
     const draw = (dt: number) => {
@@ -229,11 +230,11 @@ export default function ParticleFilter() {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
       const open = visibleCovers();
-      drawCloud(ctx, { vw, vh, dt, n: mcl.n, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects, covers: open });
+      drawCloud(ctx, { vw, vh, dt, n: mcl.n, x: drawX, y: drawY, cov: mcl.cov, fg, text: textRects, covers: open, noRings });
 
       arrowBox = { x: 0, y: 0, w: 0, h: 0 };
-      if (!present || noDot) {
-        arrowX = arrowY = NaN;
+      if (!present) {
+        arrowX = arrowY = cursorDot.x = NaN;
         return;
       }
       const k = reduceMotion || Number.isNaN(arrowX) ? 1 : 1 - Math.exp(-dt / ARROW_TAU);
@@ -247,6 +248,7 @@ export default function ParticleFilter() {
       hoverT = reduceMotion ? target : hoverT + (target - hoverT) * (1 - Math.exp(-dt / HOVER_TAU));
       if (Math.abs(target - hoverT) < 0.002) hoverT = target;
       const R = DOT + (HOVER_R - DOT) * hoverT;
+      [cursorDot.x, cursorDot.y, cursorDot.r] = [arrowX, arrowY, R];
       ctx.beginPath();
       ctx.arc(arrowX, arrowY, R, 0, Math.PI * 2);
       ctx.fillStyle = fg;
@@ -400,9 +402,7 @@ export default function ParticleFilter() {
       mouseX = e.clientX;
       mouseY = e.clientY;
       overClickable = !!(e.target as Element | null)?.closest?.(CLICKABLE);
-      const nd = !!(e.target as Element | null)?.closest?.("[data-mcl-no-dot]");
-      if (nd !== noDot) canvas.style.opacity = nd ? "0" : "";
-      noDot = nd;
+      noRings = !!(e.target as Element | null)?.closest?.("[data-mcl-no-rings]");
       moved = true;
       if (!present) {
         // Coming back from outside the window: no odometry for the jump.
@@ -498,5 +498,5 @@ export default function ParticleFilter() {
 
   // Above the whole page, so the cloud shows over photos and video; it's
   // partly erased behind text (see knockOutText in draw.ts).
-  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed top-0 left-0 z-10 transition-opacity duration-200 ease-out" />;
+  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed top-0 left-0 z-10" />;
 }

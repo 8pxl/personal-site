@@ -25,6 +25,8 @@ export type Scene = {
   // Pop-ups showing right now (viewport px): the cloud is faded there like
   // behind text.
   covers: readonly { left: number; top: number; right: number; bottom: number }[];
+  // Fade the rings out (the cursor is over the subdomain box).
+  noRings?: boolean;
 };
 
 // Keep drawing this long after the cloud settles, so fades finish.
@@ -627,9 +629,11 @@ export function drawCloud(ctx: CanvasRenderingContext2D, s: Scene) {
   }
 
   // Ring visibility; the density field only runs while they can show.
-  const target = 1 - smoothstep(PROB_FULL_BELOW, PROB_HIDDEN_ABOVE, spread(s));
-  // Vanish instantly on a rescatter; fade in as the cloud tightens.
-  ringsShown = target < ringsShown ? target : ringsShown + (target - ringsShown) * ease(s.dt, PROB_FADE_IN);
+  const target = s.noRings ? 0 : 1 - smoothstep(PROB_FULL_BELOW, PROB_HIDDEN_ABOVE, spread(s));
+  // Vanish instantly on a rescatter; fade in as the cloud tightens (and in
+  // and out over the subdomain box).
+  ringsShown =
+    target < ringsShown && !s.noRings ? target : ringsShown + (target - ringsShown) * ease(s.dt, PROB_FADE_IN);
   // They stay up while the cursor rests (the loop stops after LINGER_MS and
   // the last frame holds; scrolling or a pop-up wakes it to redraw).
   const ringAlpha = ringsShown;

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useLayoutEffect, useRef } from "react";
 import { Badge } from "../PreviewLink";
+import { cursorDot } from "../particle-filter/cursor";
 
 const SITES = [
   {
@@ -33,17 +34,21 @@ const STOP_TAU = 0.25; // s, a hovered word slowing to a stop
 const GO_TAU = 0.5; // s, and getting back up to speed
 // ".keijay.me" moving onto a word and back: a critically damped spring,
 // this angular frequency (rad/s); it settles in about 4.7/SNAP_W s.
-const SNAP_W = 5.2; // ~0.9s
+const SNAP_W = 9.4; // ~0.5s
+const GAP = 4; // px, between the cursor dot and ".keijay.me"
+// Middle of the x-height below the top of the line box, in em (Inter at
+// line-height 1: baseline ~0.86em, x-height ~0.55em).
+const X_MID = 0.59;
 const HIT = 6; // px, around a word, for starting to hover it
 const STICKY = 28; // px, around a hovered word and its ".keijay.me", for keeping it
 
 type Word = { x: number; y: number; dx: number; dy: number; f: number };
 
 // "things": the keijay.me subdomains, as words bouncing around a box like
-// the DVD logo. Inside the box the filter's cloud fades out and the cursor
-// is its dot with "keijay.me" after it. Hovering a word brings it to a
-// gradual stop, the dot and "keijay.me" snap onto its end, the dot shrinking
-// to a period ("mapped.keijay.me"), and the link's preview card opens.
+// the DVD logo. Inside the box the filter's rings (contours) fade out and
+// ".keijay.me" rides beside its cursor dot. When the dot is on a word, the
+// word comes to a gradual stop, ".keijay.me" snaps onto its end
+// ("mapped.keijay.me") and the link's preview card opens.
 // Clicking anywhere while a word is hovered opens it. Hover is hit-tested
 // every frame (the words move under a still pointer), so it's driven by
 // data-open, not :hover. Mouse only; on touch the words just bounce and tap
@@ -52,7 +57,6 @@ export default function Subdomains() {
   const box = useRef<HTMLDivElement>(null);
   const links = useRef<(HTMLAnchorElement | null)[]>([]);
   const suffix = useRef<HTMLSpanElement>(null);
-  const dot = useRef<HTMLSpanElement>(null);
   const active = useRef(-1);
 
   useLayoutEffect(() => {
@@ -113,13 +117,17 @@ export default function Subdomains() {
       last = now;
       const W = el.clientWidth, H = el.clientHeight;
       const r = el.getBoundingClientRect();
-      const px = mx - r.left - el.clientLeft, py = my - r.top - el.clientTop;
-      const inside = fine.matches && px >= 0 && py >= 0 && px <= W && py <= H;
+      const ox = r.left + el.clientLeft, oy = r.top + el.clientTop;
+      // Inside: by the real pointer. Hover: by the filter's dot, which is
+      // what's shown (the real pointer if it isn't drawn).
+      const inside = fine.matches && mx >= ox && my >= oy && mx <= ox + W && my <= oy + H;
+      const shown = !Number.isNaN(cursorDot.x);
+      const px = (shown ? cursorDot.x : mx) - ox, py = (shown ? cursorDot.y : my) - oy;
       const sw = sfx.offsetWidth;
       const width = (i: number) => links.current[i]!.getBoundingClientRect().width;
 
-      // Which word is hovered: the one under the pointer. The hovered one
-      // keeps it while the pointer is anywhere near it or its ".keijay.me"
+      // Which word is hovered: the one under the dot. The hovered one
+      // keeps it while the dot is anywhere near it or its ".keijay.me"
       // (it slides a little as it stops, and shouldn't slide out from under
       // the pointer and start up again).
       let hover = -1;
@@ -155,17 +163,16 @@ export default function Subdomains() {
         return;
       }
       // Its anchor: the hovered word's end (from where the word is drawn,
-      // so the two never wobble against each other), or the period on the
-      // pointer.
+      // so the two never wobble against each other), or just right of the
+      // cursor dot, centred on it.
       let ax: number, ay: number;
       if (hover >= 0) {
         ax = px1(words[hover].x) + width(hover);
         ay = px1(words[hover].y);
       } else {
-        // The dot's centre on the pointer.
-        const d = dot.current!;
-        ax = px - (d.offsetLeft + d.offsetWidth / 2);
-        ay = py - (d.offsetTop + d.offsetHeight / 2);
+        const fs = parseFloat(getComputedStyle(sfx).fontSize);
+        ax = px + (shown ? cursorDot.r : 4) + GAP;
+        ay = py - fs * X_MID;
       }
       if (anchor === -2) {
         offX = offY = velX = velY = 0; // just came in: straight onto it
@@ -174,7 +181,6 @@ export default function Subdomains() {
         offY = sy - ay;
       }
       anchor = hover;
-      sfx.toggleAttribute("data-on", hover >= 0);
       if (reduce) {
         offX = offY = velX = velY = 0;
       } else {
@@ -222,10 +228,10 @@ export default function Subdomains() {
   };
 
   return (
-    // data-mcl-no-dot: the filter doesn't draw its dot in here.
+    // data-mcl-no-rings: the filter doesn't draw its rings in here.
     <div
       ref={box}
-      data-mcl-no-dot=""
+      data-mcl-no-rings=""
       onClick={onClick}
       className="relative mt-16 h-56 rounded-2xl border border-fg/10 sm:h-64"
     >
@@ -266,15 +272,9 @@ export default function Subdomains() {
       <span
         ref={suffix}
         aria-hidden
-        className="group/sfx pointer-events-none absolute top-0 left-0 z-10 text-xl leading-none font-medium whitespace-nowrap opacity-0 select-none"
+        className="pointer-events-none absolute top-0 left-0 z-10 text-xl leading-none font-medium whitespace-nowrap text-fg/45 opacity-0 select-none"
       >
-        {/* The cursor's dot (8px, like the filter's), sitting on the
-            baseline; on a word it shrinks to a period. */}
-        <span
-          ref={dot}
-          className="mr-[3px] inline-block size-2 rounded-full bg-fg transition-[width,height,margin] duration-300 ease-out group-data-[on]/sfx:mx-[0.06em] group-data-[on]/sfx:size-[0.14em]"
-        />
-        <span className="text-fg/45">keijay.me</span>
+        .keijay.me
       </span>
     </div>
   );
