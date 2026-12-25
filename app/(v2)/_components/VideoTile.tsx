@@ -9,6 +9,13 @@ import { useEffect, useRef } from "react";
 //   the metadata and a first frame (preload="metadata", not "auto"): on a
 //   phone the work clips are inside that margin at load, and "auto" pulled
 //   all four in full (~6 MB) before any scroll. play() fetches the rest.
+//   The margin is given twice. rootMargin grows the viewport, which is all
+//   a phone needs (native scroll). On desktop the page sits inside
+//   ScrollSmoother's #smooth-wrapper (position: fixed; overflow: hidden),
+//   which clips the tile before the viewport is ever consulted, so
+//   rootMargin alone only fired once the tile was on screen; scrollMargin
+//   grows that clip too. Browsers without scrollMargin (before Chrome 120,
+//   Firefox 141, Safari 26) ignore it and behave as before.
 // - Playing: only while at least a quarter is on screen, so several on a page
 //   aren't all decoding at once.
 // With reduced motion it doesn't autoplay and shows controls instead (unless
@@ -30,13 +37,18 @@ export default function VideoTile({
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce && controls) video.controls = true;
 
+    // scrollMargin isn't in TypeScript's DOM types yet.
+    const nearOptions: IntersectionObserverInit & { scrollMargin?: string } = {
+      rootMargin: "400px 0px",
+      scrollMargin: "400px 0px",
+    };
     const near = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return;
         video.preload = "metadata";
         near.disconnect();
       },
-      { rootMargin: "400px 0px" }
+      nearOptions
     );
     near.observe(video);
 
