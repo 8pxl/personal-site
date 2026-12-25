@@ -18,6 +18,10 @@ export function generateStaticParams() {
   return projects.map((p) => ({ slug: p.slug }));
 }
 
+// Every project is listed above, so an unknown slug is a 404 from the router
+// instead of an on-demand render that answers 200 and gets cached.
+export const dynamicParams = false;
+
 export default async function ProjectPage({
   params,
 }: {
