@@ -6,7 +6,9 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "check": "s=0; tsc -p tsconfig.check.json || s=1; eslint . --cache --cache-location node_modules/.cache/eslint/ || s=1; exit $s",
     "photos:optimize": "node scripts/optimize-images.mjs",
     "photos:manifest": "node scripts/generate-photos-manifest.mjs"
   },
