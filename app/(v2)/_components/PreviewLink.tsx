@@ -1,4 +1,7 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import PreviewImage, { useCanHover } from "./PreviewImage";
 
 type Props = {
   href: string;
@@ -51,6 +54,9 @@ export function Badge({ icon, iconBg, iconScale }: { icon: string; iconBg: strin
 // doesn't flash it), grows from 96% out of the link's corner with a strong
 // ease-out, and closes without the delay. Reduced motion: fade only.
 // Tailwind's hover variant only applies on devices that can actually hover.
+// So on a touch screen the card never opens and its photo isn't loaded at
+// all, unless the link is reached some other way after all: a keyboard's
+// focus ring, or a pointer on a screen that does hover.
 export default function PreviewLink({
   href,
   icon,
@@ -63,8 +69,21 @@ export default function PreviewLink({
   description,
   children,
 }: Props) {
+  const canHover = useCanHover();
+  const [reached, setReached] = useState(false);
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="group relative inline-block text-fg outline-none">
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      onFocus={(e) => {
+        if (e.currentTarget.matches(":focus-visible")) setReached(true);
+      }}
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse" || window.matchMedia("(hover: hover)").matches) setReached(true);
+      }}
+      className="group relative inline-block text-fg outline-none"
+    >
       <Badge icon={icon} iconBg={iconBg} iconScale={iconScale} />{" "}
       <span className="decoration-fg/30 underline-offset-4 group-hover:underline group-focus-visible:underline">
         {children}
@@ -79,7 +98,7 @@ export default function PreviewLink({
         className="pointer-events-none invisible absolute top-full left-0 z-20 mt-2 w-80 origin-top-left scale-[0.96] rounded-2xl border border-fg/10 bg-surface p-2 text-left opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.18)] transition-[opacity,scale,visibility] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] select-none group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-hover:delay-100 group-focus-visible:visible group-focus-visible:scale-100 group-focus-visible:opacity-100 motion-reduce:scale-100"
       >
         <span className="block overflow-hidden rounded-xl border border-fg/10">
-          <Image src={preview} alt="" width={previewSize[0]} height={previewSize[1]} sizes="304px" loading="lazy" fetchPriority="low" className="block h-auto w-full" />
+          <PreviewImage show={canHover || reached} src={preview} width={previewSize[0]} height={previewSize[1]} sizes="304px" />
         </span>
         <span className="flex items-center justify-between gap-3 px-2 pt-3 text-[15px]">
           <span className="flex items-center gap-2 font-medium">
