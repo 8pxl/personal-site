@@ -1,12 +1,12 @@
 "use client";
 
-import Image from "next/image";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { HEADING_SCROLL } from "./WorkHeader";
 import { Badge } from "../PreviewLink";
+import PreviewImage, { useCanHover } from "../PreviewImage";
 import { cursorDot } from "../particle-filter/cursor";
 
 const SITES = [
@@ -59,7 +59,11 @@ type Word = { x: number; y: number; dx: number; dy: number; f: number };
 // every frame (the words move under a still pointer), so it's driven by
 // data-open, not :hover. Mouse only; on touch the words just bounce and tap
 // through. Reduced motion: the words hold still.
+// So on touch the cards have no photos (see PreviewImage), unless a word is
+// focused from a keyboard, which opens its card too.
 export default function Subdomains() {
+  const canHover = useCanHover();
+  const [focused, setFocused] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const links = useRef<(HTMLAnchorElement | null)[]>([]);
@@ -308,6 +312,9 @@ export default function Subdomains() {
           href={s.href}
           target="_blank"
           rel="noreferrer"
+          onFocus={(e) => {
+            if (e.currentTarget.matches(":focus-visible")) setFocused(true);
+          }}
           className="group absolute top-0 left-0 data-[open]:z-30 text-xl leading-none font-medium whitespace-nowrap text-fg outline-none"
         >
           <span className="decoration-fg/30 underline-offset-4 group-focus-visible:underline group-data-[open]:underline">
@@ -320,7 +327,7 @@ export default function Subdomains() {
             className="pointer-events-none invisible absolute top-full left-0 z-20 mt-3 w-80 origin-top-left scale-[0.96] rounded-2xl border border-fg/10 bg-surface p-2 text-left text-base leading-normal font-normal whitespace-normal opacity-0 shadow-[0_12px_32px_rgba(27,25,23,0.18)] transition-[opacity,scale,visibility] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] select-none group-focus-visible:visible group-focus-visible:scale-100 group-focus-visible:opacity-100 group-data-[open]:visible group-data-[open]:scale-100 group-data-[open]:opacity-100 group-data-[open]:delay-100 motion-reduce:scale-100"
           >
             <span className="block overflow-hidden rounded-xl border border-fg/10">
-              <Image src={s.preview} alt="" width={s.previewSize[0]} height={s.previewSize[1]} sizes="304px" loading="lazy" fetchPriority="low" className="block h-auto w-full" />
+              <PreviewImage show={canHover || focused} src={s.preview} width={s.previewSize[0]} height={s.previewSize[1]} sizes="304px" />
             </span>
             <span className="flex items-center justify-between gap-3 px-2 pt-3 text-[15px]">
               <span className="flex items-center gap-2 font-medium">

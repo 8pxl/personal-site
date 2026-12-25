@@ -12,12 +12,15 @@
 // On touch screens a plain note (no href) opens on tap instead: there's no
 // hover, and Safari doesn't focus a tapped button. A tap elsewhere or a
 // scroll closes it, and it's nudged sideways to stay on screen.
+// There the photo isn't loaded with the page but once it has settled (see
+// PreviewImage), so it's normally in place by the time a note is tapped; a
+// note opened sooner than that fetches its photo then.
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Badge } from "./PreviewLink";
+import PreviewImage, { useCanHover, usePageSettled } from "./PreviewImage";
 
 const EDGE = 16; // px: closest a tapped-open note comes to the screen edge
 
@@ -41,6 +44,9 @@ export default function HoverNote({
   const portrait = !!image && image.height > image.width * 1.25;
   const [open, setOpen] = useState(false);
   const [shift, setShift] = useState(0);
+  const canHover = useCanHover();
+  const settled = usePageSettled();
+  const [early, setEarly] = useState(false); // opened before the page settled
   const touch = useRef(false);
   const root = useRef<HTMLSpanElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
@@ -69,11 +75,17 @@ export default function HoverNote({
       setShift(Math.max(EDGE - left, Math.min(0, window.innerWidth - EDGE - right)));
     }
     setOpen(!open);
+    setEarly(true);
   };
   const linkClass =
     "underline decoration-fg/30 underline-offset-4 outline-none transition-colors hover:decoration-fg focus-visible:decoration-fg";
   return (
-    <span ref={root} data-open={open || undefined} className="group relative inline-block">
+    <span
+      ref={root}
+      data-open={open || undefined}
+      onFocus={() => setEarly(true)}
+      className="group relative inline-block"
+    >
       {href && /^https?:/.test(href) ? (
         // With a favicon badge, like PreviewLink: the badge marks it as a
         // link, so it's only underlined on hover or focus.
@@ -129,15 +141,12 @@ export default function HoverNote({
         {image ? (
           <>
             <span className="block overflow-hidden rounded-xl border border-fg/10">
-              <Image
+              <PreviewImage
+                show={canHover || settled || early}
                 src={image.src}
-                alt=""
                 width={image.width}
                 height={image.height}
                 sizes={portrait ? "208px" : "304px"}
-                loading="lazy"
-                fetchPriority="low"
-                className="block h-auto w-full"
               />
             </span>
             <span className="block px-2 pt-2.5 pb-1.5 leading-relaxed">{note}</span>
