@@ -10,15 +10,14 @@ import { THEME_BG } from "./_components/theme/colors";
 export const viewport: Viewport = { themeColor: THEME_BG.light };
 
 // Main text face: Ortica Linear (Collletttivo, OFL; see _fonts/OFL.txt),
-// self-hosted by next/font. Three weights: 300, 400, 700 (font-medium falls
-// back to 400). Sized to Inter's x-height, which the page was set in, with
+// self-hosted by next/font. Only Regular (400) ships: v2 sets text at 400 and
+// font-medium, which falls back to 400, and next/font preloads every file
+// listed here on every page. Light and Bold stay in _fonts/, unlisted; a
+// font-bold in v2 would be synthesised by the browser until Bold is listed
+// again. Sized to Inter's x-height, which the page was set in, with
 // font-size-adjust (v2.css).
 const ortica = localFont({
-  src: [
-    { path: "./_fonts/OrticaLinear-Light.woff2", weight: "300", style: "normal" },
-    { path: "./_fonts/OrticaLinear-Regular.woff2", weight: "400", style: "normal" },
-    { path: "./_fonts/OrticaLinear-Bold.woff2", weight: "700", style: "normal" },
-  ],
+  src: [{ path: "./_fonts/OrticaLinear-Regular.woff2", weight: "400", style: "normal" }],
   display: "swap",
   fallback: ["ui-serif", "Georgia", "serif"],
   adjustFontFallback: "Times New Roman",
