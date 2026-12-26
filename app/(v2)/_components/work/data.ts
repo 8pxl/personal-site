@@ -9,7 +9,7 @@ export type Work = {
 export const WORK: Work[] = [
   {
     title: "VEX Robotics",
-    video: "/assets/r1.mp4",
+    video: "/assets/vex.mp4",
     description:
       "Designed, built, programmed, and drove competition robots for VRC. Ranked #6 in the world in 2024 and achieved the #1 World Driver Skills in 2023.",
     link: { label: "youtube", href: "https://www.youtube.com/watch?v=dGqBq1Zsa4k" },

@@ -12,7 +12,7 @@ export const projects: Project[] = [
   {
     slug: "vex",
     title: "VEX Robotics",
-    videoSrc: "/assets/r1.mp4",
+    videoSrc: "/assets/vex.mp4",
     externalLink: "https://www.youtube.com/watch?v=dGqBq1Zsa4k",
   },
   {
