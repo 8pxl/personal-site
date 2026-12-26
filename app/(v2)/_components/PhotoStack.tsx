@@ -19,10 +19,13 @@ import { useEffect, useRef } from "react";
 
 const PHOTOS = [
   // Landscape prints; the two portrait photos are cropped top and bottom,
-  // focused on the face.
-  { src: "/assets/about1.jpeg", alt: "Keijay taking a photo on a plane", position: "50% 42%" },
+  // focused on the face. Their files are already cut down to the rows the
+  // frame shows (lossless jpegtran crops of about1 / about3.jpeg: rows
+  // 240-960 and 160-880 of 1280), so there are only a few px of travel left;
+  // these positions show what "50% 42%" and "50% 30%" did on the full photos.
+  { src: "/assets/about1-pile.jpeg", alt: "Keijay taking a photo on a plane", position: "50% 19.3%" },
   { src: "/assets/aboutv2.jpeg", alt: "Keijay in sunglasses by a waterfall", position: "38% 50%" },
-  { src: "/assets/about3.jpeg", alt: "Keijay sitting on a train", position: "50% 30%" },
+  { src: "/assets/about3-pile.jpeg", alt: "Keijay sitting on a train", position: "50% 67.8%" },
 ];
 
 type Pose = { x: number; y: number; rotation: number; scale: number };
