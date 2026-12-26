@@ -268,7 +268,9 @@ export default function PhotoStack() {
                 src={p.src}
                 alt={p.alt}
                 fill
-                sizes="288px"
+                // The pile is w-72 (288px), but each print has p-2 with
+                // border-box sizing, so the picture box is 272px wide.
+                sizes="272px"
                 // Above the fold: load all three now, and about1 (the LCP
                 // image) first.
                 loading="eager"
