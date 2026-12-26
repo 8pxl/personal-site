@@ -85,10 +85,14 @@ html:has(.v2) {
 
 /* The real cursor is hidden wherever the particle filter runs (a mouse that
    can hover): the dot it draws at its estimate stands in for it. Clicks
-   still go to the real pointer. */
+   still go to the real pointer.
+   Only once the dot is on screen (data-cursor-dot, set by ParticleFilter the
+   first time it draws it): the filter starts a second or more after load, or
+   never if its code doesn't arrive. :where() adds no specificity, so the
+   photo grid's cursors below still win. */
 @media (hover: hover) and (pointer: fine) {
-  html:has(.v2),
-  html:has(.v2) * {
+  html:has(.v2):where([data-cursor-dot]),
+  html:has(.v2):where([data-cursor-dot]) * {
     cursor: none !important;
   }
 }
