@@ -75,7 +75,7 @@ export default function Works() {
           <Work
             name="VEX Robotics"
             page="vex"
-            src="/assets/r1.mp4"
+            src="/assets/vex.mp4"
             link="https://www.youtube.com/watch?v=dGqBq1Zsa4k"
             desc="Designed, built, programmed, and drove competition robots for VRC. Ranked #6 in the world in 2024 and achieved the #1 World Driver Skills in 2023."
             left={false}
