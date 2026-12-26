@@ -12,9 +12,10 @@ export default function About() {
 
         <div className="w-full flex justify-center">
           <div className="about-image-wrapper w-full md:w-[50vw] lg:w-[45vw] relative mt-6 z-1 aspect-square mb-6">
-            <Image suppressHydrationWarning alt='photo of handsome man' width={800} height={600} loading="eager" src="/assets/about1.jpeg" className="aboutImage absolute left-0" />
-            <Image suppressHydrationWarning alt='photo of handsome man' width={800} height={600} loading="eager" src="/assets/aboutv2.jpeg" className="aboutImage absolute top-[31.3%] left-[50%] z-2 -translate-x-1/2" />
-            <Image suppressHydrationWarning alt='photo of handsome man' width={800} height={600} loading="eager" src="/assets/about3.jpeg" className="aboutImage absolute top-[62.6%] left-[50%] z-0" />
+            {/* sizes: each photo is width: 50% (.aboutImage) of this wrapper, which is 80vw, 50vw from md, 45vw from lg. */}
+            <Image suppressHydrationWarning alt='photo of handsome man' width={800} height={600} loading="eager" sizes="(min-width: 64rem) 22.5vw, (min-width: 48rem) 25vw, 40vw" src="/assets/about1.jpeg" className="aboutImage absolute left-0" />
+            <Image suppressHydrationWarning alt='photo of handsome man' width={800} height={600} loading="eager" sizes="(min-width: 64rem) 22.5vw, (min-width: 48rem) 25vw, 40vw" src="/assets/aboutv2.jpeg" className="aboutImage absolute top-[31.3%] left-[50%] z-2 -translate-x-1/2" />
+            <Image suppressHydrationWarning alt='photo of handsome man' width={800} height={600} loading="eager" sizes="(min-width: 64rem) 22.5vw, (min-width: 48rem) 25vw, 40vw" src="/assets/about3.jpeg" className="aboutImage absolute top-[62.6%] left-[50%] z-0" />
           </div>
         </div>
       </div>
