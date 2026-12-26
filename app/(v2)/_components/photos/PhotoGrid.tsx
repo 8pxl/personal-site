@@ -32,6 +32,7 @@ const DRAG_TAU = 0.03; // s
 const THROW = 0.3; // s of release velocity carried on as a glide
 const ZOOM_MAX = 3; // zoom in up to 3x the grid's base size
 const HI_RES_AT = 1.3; // past this zoom, ask for bigger images
+const HOLD_MAX = 4000; // ms the off-screen photos wait for the on-screen ones
 
 // Cells are square. They're at least big enough that the grid is a column
 // and a row wider than the screen each way, so wrapping never shows a seam.
@@ -52,6 +53,40 @@ function box(i: number, cell: number) {
   return r >= 1 ? { w: s, h: s / r } : { w: s * r, h: s };
 }
 
+// The `sizes` of a tile's image: the width box() gives it, times HI_RES_AT so
+// it's still sharp at the most zoom it covers. This is measure()'s cell in
+// CSS (keep the two in step), so the browser follows a resize or rotation by
+// itself and the attribute never changes (changing it blanks the image).
+function tileSizes(i: number) {
+  const p = photos[i % photos.length];
+  const k = FILL * Math.min(1, p.width / p.height) * HI_RES_AT;
+  const cell = (min: number) =>
+    `max(${(min * k).toFixed(1)}px, ${((100 * k) / (COLS - 2)).toFixed(2)}vw, ${((100 * k) / (ROWS - 2)).toFixed(2)}vh)`;
+  return `(min-width: 640px) ${cell(340)}, ${cell(220)}`;
+}
+
+// The same for a photo lifted out to fill the screen: focusRect()'s width,
+// but never less than PHOTO_SIZES, so it's no softer than the image under it.
+function focusSizes(i: number) {
+  const p = photos[i % photos.length];
+  const r = (p.width / p.height).toFixed(4);
+  const fit = (floor: number, pad: number) =>
+    `max(${floor}px, min(100vw - ${2 * pad}px, (100vh - ${2 * pad}px) * ${r}))`;
+  return `(min-width: 640px) ${fit(520, 64)}, ${fit(360, 16)}`;
+}
+
+// The photos the carousel already has, by index. (Its images are in photo
+// order; there are none on /photos loaded directly.)
+function carouselPhotos() {
+  const have = new Set<number>();
+  document
+    .querySelectorAll<HTMLImageElement>(".v2-carousel-img")
+    .forEach((img, i) => {
+      if (img.complete && img.naturalWidth) have.add(i);
+    });
+  return have;
+}
+
 // Centre of cell i in grid space. Odd columns sit half a cell lower.
 function centre(i: number, cell: number) {
   const c = i % COLS;
@@ -59,6 +94,15 @@ function centre(i: number, cell: number) {
   return {
     x: c * cell + cell / 2,
     y: r * cell + cell / 2 + (c % 2) * (cell / 2),
+  };
+}
+
+// Where that puts tile i's centre on the screen, wrapped, for a pan.
+function spot(i: number, cell: number, pan: { x: number; y: number }) {
+  const c = centre(i, cell);
+  return {
+    x: mod(c.x - pan.x + cell, COLS * cell) - cell,
+    y: mod(c.y - pan.y + cell, ROWS * cell) - cell,
   };
 }
 
@@ -74,13 +118,16 @@ function centre(i: number, cell: number) {
 // - Opening: the clicked photo opens in place, where its carousel frame
 //   was (the grid is lined up under it), uncropping to its full width, and
 //   the rest fade up around it, nearest first. Closing is a quick fade.
+// - Loading: the photos on screen are fetched first, the rest once those are
+//   in, or as soon as the grid moves them near the screen. Each is fetched
+//   at its tile's size, or reuses the copy the carousel has.
 // - The page behind stops scrolling while it's open (ScrollSmoother paused).
 // - The real cursor (a grab hand) shows here: the particle filter's dot is
 //   drawn under it.
 // - Clicking a photo (a press that doesn't drag) lifts it out to fill the
 //   screen over a dimmed grid; clicking again or Esc puts it back. The
 //   enlarged copy starts on the grid-sized image (already loaded) and fades
-//   up a sharper one once that arrives.
+//   up sharper ones as they arrive.
 // Reduced motion: opens and closes with a short fade; no glide.
 export default function PhotoGrid({
   start,
@@ -164,6 +211,29 @@ export default function PhotoGrid({
     pan.current = { x, y, tx: x, ty: y, z: 1, tz: 1, fx: 0, fy: 0, cell };
   }
 
+  // What to fetch right away, and which photos use the carousel's `sizes` (so
+  // its copy shows at once, never blanking as the grid opens). Decided on
+  // open. The clicked photo always counts: if it's still on its way, this
+  // joins that request.
+  const [first] = useState(() => {
+    const reuse = carouselPhotos();
+    if (start.rect) reuse.add(start.index);
+    const now = new Set<number>();
+    for (let i = 0; i < COLS * ROWS; i++) {
+      const s = spot(i, cell, pan.current!);
+      const b = box(i, cell);
+      if (
+        reuse.has(i % photos.length) ||
+        (Math.abs(s.x - size.vw / 2) < (size.vw + b.w) / 2 &&
+          Math.abs(s.y - size.vh / 2) < (size.vh + b.h) / 2)
+      )
+        now.add(i);
+    }
+    return { now, reuse };
+  });
+  const sizesOf = (i: number) =>
+    first.reuse.has(i % photos.length) ? PHOTO_SIZES : tileSizes(i);
+
   const close = () => {
     if (closing.current) return;
     closing.current = true;
@@ -181,17 +251,13 @@ export default function PhotoGrid({
   const place = () => {
     const p = pan.current!;
     const cell = measure(sizeRef.current.vw, sizeRef.current.vh).cell * p.z;
-    const W = COLS * cell;
-    const H = ROWS * cell;
     const resize = sizedCell.current !== cell;
     sizedCell.current = cell;
     for (let i = 0; i < COLS * ROWS; i++) {
       const el = tiles.current[i];
       if (!el) continue;
-      const c = centre(i, cell);
+      const { x, y } = spot(i, cell, p);
       const b = box(i, cell);
-      const x = mod(c.x - p.x + cell, W) - cell;
-      const y = mod(c.y - p.y + cell, H) - cell;
       if (resize) {
         el.style.width = `${b.w}px`;
         el.style.height = `${b.h}px`;
@@ -409,6 +475,55 @@ export default function PhotoGrid({
     if (start.keyboard) closeRef.current?.focus({ preventScroll: true });
     else root.focus({ preventScroll: true });
 
+    // The photos that started off screen are hidden, which keeps the browser
+    // from fetching them (they're lazy). They're all shown once every
+    // on-screen one has loaded or failed, or after HOLD_MAX if one hangs.
+    // Until then, once the grid moves, the ones it brings near the screen
+    // are shown as they get there. (Set on the elements: no React render
+    // while panning.)
+    const held = new Map<Element, HTMLImageElement>();
+    const waiting = new Set<EventTarget>();
+    tiles.current.forEach((el, i) => {
+      const img = el?.querySelector("img");
+      if (!el || !img) return;
+      if (!first.now.has(i)) held.set(el, img);
+      else if (!img.complete) waiting.add(img);
+    });
+    const near = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          held.get(e.target)!.hidden = false;
+          near.unobserve(e.target);
+        }
+      },
+      { root, rootMargin: "200px" },
+    );
+    let watching = false;
+    const watchNear = () => {
+      if (watching) return;
+      watching = true;
+      held.forEach((_, el) => near.observe(el));
+    };
+    // While offline they'd only fail, for good: wait for the connection.
+    const showAll = () => {
+      if (!navigator.onLine) {
+        window.addEventListener("online", showAll, { once: true });
+        return;
+      }
+      watching = true;
+      near.disconnect();
+      held.forEach((img) => (img.hidden = false));
+    };
+    const holdTimer = setTimeout(showAll, HOLD_MAX);
+    const onSettled = (e: Event) => {
+      if (waiting.delete(e.target!) && !waiting.size) showAll();
+    };
+    // Image load and error events don't bubble, but they can be captured.
+    root.addEventListener("load", onSettled, true);
+    root.addEventListener("error", onSettled, true);
+    if (!waiting.size) showAll();
+
     const p = pan.current!;
     let dragging = false;
     // Fingers move the grid 1:1 (drag and pinch): easing behind a finger
@@ -460,6 +575,7 @@ export default function PhotoGrid({
     // hover lift is off then, so photos sliding under a still cursor don't
     // each pop up in turn (v2.css).
     const wake = () => {
+      watchNear();
       if (!raf) {
         prev = 0;
         root.dataset.moving = "";
@@ -671,8 +787,10 @@ export default function PhotoGrid({
       p.ty += m[1];
       wake();
     };
-    const onResize = () =>
+    const onResize = () => {
       setSize({ vw: window.innerWidth, vh: window.innerHeight });
+      watchNear();
+    };
 
     // Touch: the paused ScrollSmoother preventDefault()s every touch on the
     // page (GSAP observers on the document), which kills the browser's own
@@ -718,6 +836,11 @@ export default function PhotoGrid({
     window.addEventListener("resize", onResize);
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(holdTimer);
+      near.disconnect();
+      window.removeEventListener("online", showAll);
+      root.removeEventListener("load", onSettled, true);
+      root.removeEventListener("error", onSettled, true);
       touchTypes.forEach((t) => root.removeEventListener(t, allowTouch));
       root.removeEventListener("gesturestart", onGestureStart);
       root.removeEventListener("gesturechange", onGestureChange);
@@ -774,7 +897,10 @@ export default function PhotoGrid({
                 src={p.src}
                 alt=""
                 fill
-                sizes={PHOTO_SIZES}
+                sizes={sizesOf(i)}
+                loading={first.now.has(i) ? "eager" : "lazy"}
+                fetchPriority={first.now.has(i) ? "high" : undefined}
+                hidden={!first.now.has(i)}
                 draggable={false}
                 className="object-cover"
               />
@@ -811,25 +937,30 @@ export default function PhotoGrid({
               src={photos[focused % photos.length].src}
               alt=""
               fill
-              sizes={PHOTO_SIZES}
+              sizes={sizesOf(focused)}
               draggable={false}
               className="object-cover"
             />
-            <Image
-              src={photos[focused % photos.length].src}
-              alt=""
-              fill
-              sizes="100vw"
-              draggable={false}
-              onLoad={(e) =>
-                gsap.to(e.currentTarget, {
-                  opacity: 1,
-                  duration: 0.2,
-                  ease: "power1.out",
-                })
-              }
-              className="object-cover opacity-0"
-            />
+            {/* Then the carousel's size, in quickly, while the full one is on
+                its way. (Often they're the same file, fetched once.) */}
+            {[PHOTO_SIZES, focusSizes(focused)].map((sizes, n) => (
+              <Image
+                key={n}
+                src={photos[focused % photos.length].src}
+                alt=""
+                fill
+                sizes={sizes}
+                draggable={false}
+                onLoad={(e) =>
+                  gsap.to(e.currentTarget, {
+                    opacity: 1,
+                    duration: 0.2,
+                    ease: "power1.out",
+                  })
+                }
+                className="object-cover opacity-0"
+              />
+            ))}
           </div>
         </div>
       )}
