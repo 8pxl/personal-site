@@ -1,4 +1,4 @@
-import { Peralta } from "next/font/google";
+import localFont from "next/font/local";
 import PreviewLink from "./_components/PreviewLink";
 import Work from "./_components/work/Work";
 import WorkHeader from "./_components/work/WorkHeader";
@@ -13,8 +13,23 @@ import KidnapWord from "./_components/KidnapWord";
 import Words from "./_components/words/Words";
 
 
-// Display face for the name. Self-hosted by next/font at build time.
-const peralta = Peralta({ weight: "400", subsets: ["latin"] });
+// Display face for the name, self-hosted by next/font. The file is Peralta
+// (Astigmatic, OFL; see _fonts/KeijayDisplay-OFL.txt) cut down to a-z, since
+// it only ever draws this one word: 3.9 KB preloaded instead of the 19.8 KB
+// latin file next/font/google fetched. "Peralta" is a Reserved Font Name and
+// a subset is a modified version, so the file goes by another name. Any
+// character outside a-z in the heading would be drawn in the fallback.
+// adjustFontFallback is off because next/font can't size a fallback from a
+// file with no space glyph (it emits 100%); the fallback it used to emit for
+// Peralta is written out by hand in v2.css as "Keijay Display Fallback".
+const keijayDisplay = localFont({
+  src: "./_fonts/KeijayDisplay-Regular.woff2",
+  weight: "400",
+  style: "normal",
+  display: "swap",
+  fallback: ["Keijay Display Fallback"],
+  adjustFontFallback: false,
+});
 
 // Order for the CSS page-load reveal (see [data-reveal] in v2.css).
 const reveal = (i: number) => ({ "--i": i }) as React.CSSProperties;
@@ -32,7 +47,7 @@ export default function Home() {
       </div>
       <header className="pt-32">
         <div data-reveal style={reveal(0)} className="flex items-center justify-between gap-6">
-          <h1 className={`${peralta.className} w-fit text-3xl [font-size-adjust:none]`}>keijay</h1>
+          <h1 className={`${keijayDisplay.className} w-fit text-3xl [font-size-adjust:none]`}>keijay</h1>
           <Socials />
         </div>
         <div className="mt-8 flex max-w-xl flex-col gap-3 text-base leading-relaxed">

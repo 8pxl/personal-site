@@ -34,6 +34,19 @@ html:not([data-theme="dark"]) .theme-icon-dark {
   font-size-adjust: 0.543;
 }
 
+/* What the name is drawn in until its font (Keijay Display, page.tsx) has
+   loaded: Times New Roman resized to that font's width and line box. These
+   are the numbers next/font/google worked out for Peralta, which the file
+   is a subset of; next/font can't work them out from the subset. */
+@font-face {
+  font-family: "Keijay Display Fallback";
+  src: local("Times New Roman");
+  ascent-override: 69.52%;
+  descent-override: 22.45%;
+  line-gap-override: 0%;
+  size-adjust: 140.75%;
+}
+
 /* Touch: no grey/blue flash over whatever's tapped (links and buttons have
    their own hover/press styling). */
 html:has(.v2) {
