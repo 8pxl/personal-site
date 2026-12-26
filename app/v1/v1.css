@@ -8,8 +8,9 @@ html:has(.v1) body {
     background: #1c1b37;
 }
 
+/* --font-josefin-slab is set by next/font on the .v1 element (layout.tsx). */
 .v1 {
-    font-family: "Josefin Slab", serif;
+    font-family: var(--font-josefin-slab), serif;
     font-weight: 550;
 }
 
@@ -19,14 +20,14 @@ html:has(.v1) body {
 }
 
 .font-js {
-    font-family: "Josefin Slab", serif;
+    font-family: var(--font-josefin-slab), serif;
     font-optical-sizing: auto;
     /* font-weight: bold; */
     /* font-style: normal; */
 }
 
 .font-space {
-    font-family: "Josefin Slab", serif;
+    font-family: var(--font-josefin-slab), serif;
 }
 
 /* v1's palette. Tailwind utilities read theme colours through variables, so
