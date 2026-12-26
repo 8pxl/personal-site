@@ -71,6 +71,12 @@ export default function PhotoLightbox({ photo, source, thumbSrc, onClosed }: Pro
   const frameRef = useRef<HTMLDivElement>(null);
   const [rect, setRect] = useState(() => fitRect(photo));
   const rectRef = useRef(rect);
+  // The width the full-size photo is drawn at, in CSS px: the fitted box, or
+  // the grid figure it grows out of and shrinks back into when that is wider
+  // (a short window), so it is sharp at both ends of the animation. Measured
+  // once on open: a value that followed every resize would refetch the photo
+  // as the window is dragged.
+  const [sizes] = useState(() => `${Math.ceil(Math.max(rect.width, source.offsetWidth))}px`);
   const [loaded, setLoaded] = useState(false);
   const closingRef = useRef(false);
   const onClosedRef = useRef(onClosed);
@@ -168,7 +174,7 @@ export default function PhotoLightbox({ photo, source, thumbSrc, onClosed }: Pro
           src={photo.src}
           alt={photo.alt}
           fill
-          sizes="92vw"
+          sizes={sizes}
           onLoad={() => setLoaded(true)}
           className={`object-cover transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`}
         />
