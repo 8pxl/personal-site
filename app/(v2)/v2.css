@@ -85,10 +85,13 @@ html:has(.v2) {
 
 /* The real cursor is hidden wherever the particle filter runs (a mouse that
    can hover): the dot it draws at its estimate stands in for it. Clicks
-   still go to the real pointer. */
+   still go to the real pointer.
+   Not if the filter's code failed to load (data-cursor-fallback, set by
+   ParticleFilterLazy): no dot then, so the real cursor stays. :where() keeps
+   the rule's specificity what it was. */
 @media (hover: hover) and (pointer: fine) {
-  html:has(.v2),
-  html:has(.v2) * {
+  html:has(.v2):where(:not([data-cursor-fallback])),
+  html:has(.v2):where(:not([data-cursor-fallback])) * {
     cursor: none !important;
   }
 }

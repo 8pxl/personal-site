@@ -1,6 +1,6 @@
 import "./v2.css";
 import ScrollWrapper from "@/components/scrollWrapper";
-import ParticleFilter from "./_components/particle-filter/ParticleFilter";
+import ParticleFilterLazy from "./_components/particle-filter/ParticleFilterLazy";
 import localFont from "next/font/local";
 import type { Viewport } from "next";
 import { THEME_BG } from "./_components/theme/colors";
@@ -43,7 +43,7 @@ export default function V2Layout({ children, modal }: { children: React.ReactNod
     <div className={`v2 ${ortica.className}`}>
       <script dangerouslySetInnerHTML={{ __html: BOOT }} />
       <ScrollWrapper moving={<>{children}</>} overlays={OVERLAYS} />
-      <ParticleFilter />
+      <ParticleFilterLazy />
       {modal}
     </div>
   );
