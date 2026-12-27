@@ -27,6 +27,8 @@ export type GridStart = {
 const COLS = 8;
 const ROWS = 5; // 40 cells for 39 photos: the last cell repeats the first
 const FILL = 0.78; // a photo's long side, as a share of its cell
+const SHARPEN_MS = 150; // how often a moving, zoomed grid sharpens new photos
+const SHARPEN_MAX = 500; // ms a zoom that keeps going can put that off
 const FOLLOW_TAU = 0.08; // s
 const DRAG_TAU = 0.03; // s
 const THROW = 0.3; // s of release velocity carried on as a glide
@@ -126,11 +128,13 @@ export default function PhotoGrid({
   const [reduce] = useState(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
-  // Zoomed in far enough that the grid's images need a bigger source. A
-  // sharper copy is then layered over each tile's image and fades in once
-  // it has loaded (lazily: only tiles near the screen fetch it), so nothing
-  // blanks out the way swapping the images' `sizes` did.
-  const [hiRes, setHiRes] = useState(false);
+  // Zoomed in far enough (HI_RES_AT), the grid's images need a bigger source.
+  // A sharper copy is then layered over the image of each tile on screen (see
+  // sharpen) and fades in once it has loaded, so nothing blanks out the way
+  // swapping the images' `sizes` did. These are the tiles that have one: it
+  // stays once loaded. Lazy loading alone isn't enough, as it counts most of
+  // the grid as near the screen and fetches it all at once.
+  const [sharp, setSharp] = useState<ReadonlySet<number>>(new Set());
   // The cell size the tiles were last sized for (place() resizes them only
   // when it changes, i.e. on zoom or resize).
   const sizedCell = useRef(0);
@@ -465,6 +469,7 @@ export default function PhotoGrid({
         root.dataset.moving = "";
         raf = requestAnimationFrame(tick);
       }
+      sharpenSoon();
     };
 
     // Zoom. The grid point under the focus (fx, fy) stays put: a screen
@@ -500,9 +505,69 @@ export default function PhotoGrid({
       p.fy = fy;
       p.tz = Math.min(hi, Math.max(lo, z));
       if (instant || reduce) setZoom(p.tz);
-      if (p.tz > HI_RES_AT) setHiRes(true);
+      sharpenSoon(true);
       wake();
     };
+
+    // Give the tiles on screen their sharper copy, if zoomed in enough. It
+    // looks at where the pan and zoom are heading rather than where they are,
+    // so a throw loads the photos it will land on, not the ones it flies by.
+    // Copies that haven't loaded by the time their tile is off screen are
+    // dropped, so on a slow connection they don't hold up the ones that are on.
+    const sharpTiles = new Set<number>();
+    const sharpen = () => {
+      sharpTimer = 0;
+      const { vw, vh } = sizeRef.current;
+      const cell = baseCell() * p.tz;
+      const k = p.tz / p.z;
+      const px = (p.fx + p.tx) * k - p.fx;
+      const py = (p.fy + p.ty) * k - p.fy;
+      let changed = false;
+      for (let i = 0; i < COLS * ROWS; i++) {
+        const c = centre(i, cell);
+        const b = box(i, cell);
+        const x = mod(c.x - px + cell, COLS * cell) - cell;
+        const y = mod(c.y - py + cell, ROWS * cell) - cell;
+        const want =
+          p.tz > HI_RES_AT &&
+          Math.abs(x - vw / 2) < (vw + b.w) / 2 &&
+          Math.abs(y - vh / 2) < (vh + b.h) / 2;
+        if (want === sharpTiles.has(i)) continue;
+        if (want) sharpTiles.add(i);
+        else {
+          const img = tiles.current[i]?.querySelector<HTMLImageElement>("img + img");
+          if (img?.complete && img.naturalWidth) continue; // loaded: keep it
+          // Taking the image out of the page doesn't stop its download.
+          img?.removeAttribute("srcset");
+          img?.removeAttribute("src");
+          sharpTiles.delete(i);
+        }
+        changed = true;
+      }
+      if (changed) setSharp(new Set(sharpTiles));
+    };
+    // Called on every move, but it only looks once per SHARPEN_MS, so a long
+    // pan sharpens as it goes. While zooming it holds off until the zoom
+    // pauses (on the way in there are more photos on screen than at the end),
+    // though never for more than SHARPEN_MAX.
+    let sharpTimer = 0;
+    let sharpSince = 0;
+    const sharpenSoon = (zooming = false) => {
+      const now = performance.now();
+      if (!sharpTimer) sharpSince = now;
+      else if (zooming && now - sharpSince < SHARPEN_MAX)
+        clearTimeout(sharpTimer);
+      else return;
+      sharpTimer = window.setTimeout(sharpen, SHARPEN_MS);
+    };
+    const onView = () => sharpenSoon(true);
+    // Any that failed while the connection was down load again once it's back.
+    const onOnline = () =>
+      root
+        .querySelectorAll<HTMLImageElement>("[data-tile] img + img")
+        .forEach((img) => {
+          if (img.complete && !img.naturalWidth) img.src = img.src;
+        });
 
     let down: { id: number; x: number; y: number } | null = null;
     // For telling a click on a photo from a drag that started on one.
@@ -716,6 +781,8 @@ export default function PhotoGrid({
     root.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", onResize);
+    window.addEventListener("resize", onView);
+    window.addEventListener("online", onOnline);
     return () => {
       cancelAnimationFrame(raf);
       touchTypes.forEach((t) => root.removeEventListener(t, allowTouch));
@@ -729,6 +796,9 @@ export default function PhotoGrid({
       root.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", onView);
+      window.removeEventListener("online", onOnline);
+      clearTimeout(sharpTimer);
       smoother?.paused(false);
       if (before && before !== document.body)
         before.focus({ preventScroll: true });
@@ -778,7 +848,7 @@ export default function PhotoGrid({
                 draggable={false}
                 className="object-cover"
               />
-              {hiRes ? (
+              {sharp.has(i) ? (
                 <Image
                   src={p.src}
                   alt=""
