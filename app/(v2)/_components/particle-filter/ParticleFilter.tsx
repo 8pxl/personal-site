@@ -87,7 +87,10 @@ function collectObstacles(root: Element | null): { all: Rect[]; text: Rect[] } {
 const START_DELAY = 1000; // ms
 
 // Live particle filter tracking the mouse: a fixed canvas over the page.
-export default function ParticleFilter() {
+// Loaded on demand by ParticleFilterLazy, so it mounts a little after the
+// page does. `since` is when the page mounted (performance.now()): the start
+// delay counts from then, not from when this code arrived.
+export default function ParticleFilter({ since }: { since: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [started, setStarted] = useState(false);
 
@@ -97,12 +100,12 @@ export default function ParticleFilter() {
     const timer = window.setTimeout(() => {
       if ("requestIdleCallback" in window) idle = window.requestIdleCallback(go, { timeout: 500 });
       else go();
-    }, START_DELAY);
+    }, Math.max(0, START_DELAY - (performance.now() - since)));
     return () => {
       window.clearTimeout(timer);
       if (idle) window.cancelIdleCallback(idle);
     };
-  }, []);
+  }, [since]);
 
   useEffect(() => {
     if (!started) return;
