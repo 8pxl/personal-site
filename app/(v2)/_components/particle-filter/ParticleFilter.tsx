@@ -241,9 +241,11 @@ export default function ParticleFilter() {
       mapDirty = true;
     };
 
-    // The real cursor is hidden (v2.css); a solid dot at the centre of the
-    // cloud (the filter's estimate) stands in for it, always at full
-    // strength. Lightly smoothed so it doesn't jitter with each frame's noise.
+    // The real cursor is hidden once this has drawn (v2.css); a solid dot at
+    // the centre of the cloud (the filter's estimate) stands in for it, always
+    // at full strength. Lightly smoothed so it doesn't jitter with each
+    // frame's noise.
+    let dotShown = false; // drawn at least once: <html data-cursor-dot> is set
     let arrowX = NaN, arrowY = NaN;
     let arrowBox = { x: 0, y: 0, w: 0, h: 0 };
     const ARROW_TAU = 0.04; // s
@@ -295,6 +297,11 @@ export default function ParticleFilter() {
         ctx.arc(arrowX, arrowY, inner, 0, Math.PI * 2);
         ctx.fillStyle = bg; // the page colour, as if the ring were cut out
         ctx.fill();
+      }
+      // First time only: hide the real cursor, in the frame the dot appears.
+      if (!dotShown) {
+        dotShown = true;
+        document.documentElement.setAttribute("data-cursor-dot", "");
       }
       const r = R + 2;
       arrowBox = { x: Math.floor(arrowX - r), y: Math.floor(arrowY - r), w: Math.ceil(r * 2) + 1, h: Math.ceil(r * 2) + 1 };
@@ -524,6 +531,7 @@ export default function ParticleFilter() {
 
     return () => {
       gsap.ticker.remove(tick);
+      document.documentElement.removeAttribute("data-cursor-dot"); // no dot now
       window.removeEventListener("v2-theme", onTheme);
       window.removeEventListener("v2-kidnap", onKidnap);
       document.removeEventListener("dragstart", onDragStart);
